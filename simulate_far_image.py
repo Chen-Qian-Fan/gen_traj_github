@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+from simulate_trajectory import simulate_trajectory  # 新增导入
 
 # ===== 图像仿真脚本版本 v3.1 =====
 # 特性：
@@ -80,14 +81,22 @@ def simulate_far_target_image(A_km, B_km, tgt_angle=0, fov_deg=3, width=256, hei
     plt.show()
 
 def main():
+    fov = 3                              # 视场角
     A_km = np.array([0.0, 0.0, 0.0])   # 相机位置（单位：km）
     cam_angle = -30                   # 相机向下30°
-    tgt_angle = -31                   # 目标比相机视线更向下2°
+    tgt_angle = -30                   # 目标比相机视线更向下2°
     tgt_dist = 1.2                    # 目标距离
+    acc = [0.00, 0.1, -0.00]             # 示例加速度（单位 km/s²，向下加速）
 
     R, z_vec = construct_camera_matrix_with_pitch(tgt_angle, tgt_dist)
     B_km = A_km + z_vec               # 目标在视线方向上
 
-    simulate_far_target_image(A_km, B_km, tgt_angle=cam_angle)
+    #simulate_far_target_image(A_km, B_km, tgt_angle=cam_angle)
+
+    trajectory = simulate_trajectory(B_km, acc, dt=0.2, n_steps=5)
+
+    for i, B_km in enumerate(trajectory):
+        print(f"Frame {i:03d}: Target at {B_km}")
+        simulate_far_target_image(A_km, B_km, tgt_angle=cam_angle, fov_deg=fov, width=256, height=256)
 
 main()
