@@ -71,8 +71,24 @@ def compute_attitude_from_controls(control_inputs, dt, v0=150.0, theta0=0.0, psi
     return attitude_array
 
 
-def simulate_from_attitude(attitude_array, dt):
-    x, y, z = [0], [0], [1000.0]  # 初始位置 z=1000
+def simulate_from_attitude(attitude_array, dt, init_pos=(0.0, 0.0, 1000.0)):
+    """
+    simulate_from_attitude 函数用于根据 compute_attitude_from_controls 输出的姿态向量数组，重构飞机的三维飞行轨迹并进行可视化。
+
+    该函数不再使用原始控制量积分航迹，而是通过对 f⃗（机头方向向量）按恒定速度 v 进行逐步积分，生成位置序列。
+
+    主要步骤如下：
+    1. 初始位置设定为 [x, y, z] = [0, 0, 1000] 米；
+    2. 使用 f⃗（forward）向量方向，每步以常数速度乘以 dt 得出位移增量；
+    3. 累积得出整条轨迹曲线；
+    4. 可选绘制姿态角变化图（θ、ψ、γ）随时间变化。
+
+    该函数适合用于：
+    - 可视化真实姿态下的飞行轨迹；
+    - 三轴姿态箭头的空间布置验证；
+    - 验证姿态输出是否与轨迹一致。
+    """
+    x, y, z = [init_pos[0]], [init_pos[1]], [init_pos[2]]
 
     for i in range(1, len(attitude_array)):
         f = attitude_array[i-1, 4:7]  # 使用上一帧的机头方向
@@ -117,3 +133,7 @@ def simulate_from_attitude(attitude_array, dt):
     plt.tight_layout()
     plt.savefig('attitude_angles_plot.png')
     plt.show()
+    # 输出轨迹数组为 txt 文件
+    trajectory = np.vstack((x, y, z)).T
+    np.savetxt('aircraft_position_trajectory.txt', trajectory, fmt='%.3f', header='x(m) y(m) z(m)')
+

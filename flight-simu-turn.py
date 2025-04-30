@@ -28,6 +28,8 @@ def generate_control_inputs(steps, dt):
 if __name__ == "__main__":
     dt = 0.01
     steps = 1600
-    control_inputs = generate_control_inputs(steps, dt)
-    attitude = compute_attitude_from_controls(control_inputs, dt)
-    simulate_from_attitude(attitude, dt)
+    init_pos = (0.0, 0.0, 1000.0)  # 飞机起始位置
+
+    control_inputs = generate_control_inputs(steps, dt) #生成了过载的数组
+    attitude = compute_attitude_from_controls(control_inputs, dt) #根据过载的数组生成姿态
+    simulate_from_attitude(attitude, dt, init_pos=init_pos) #根据姿态和初始位置绘制航迹
