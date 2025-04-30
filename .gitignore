@@ -1,0 +1,17 @@
+Debug
+Release
+*.obj
+.ccsproject
+.cproject
+.project
+.config
+.settings
+.launches
+.launch
+.xdchelp
+.cfg
+.libs
+.lib
+*.ae66
+*.idea
+*.zip
