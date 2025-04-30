@@ -1,35 +1,17 @@
 import numpy as np
 from aircraft_attitude_calc import compute_attitude_from_controls
 from aircraft_attitude_calc import simulate_from_attitude
+from aircraft_turn_genetation import generate_level_turn_segment
 
-def generate_control_inputs(steps, dt):
-    phase1, trans1, phase2, trans2, phase3 = 500, 50, 500, 50, 500
-    total = phase1 + trans1 + phase2 + trans2 + phase3
-
-    gamma_s = np.zeros(total)
-    ny = np.ones(total)
-    nx = np.zeros(total)
-
-    gamma_s[phase1:phase1+trans1] = np.linspace(0.0, -np.arccos(1.0/3.0), trans1)
-    ny[phase1:phase1+trans1] = np.linspace(1.0, 3.0, trans1)
-
-    gamma_s[phase1+trans1:phase1+trans1+phase2] = -np.arccos(1.0/3.0)
-    ny[phase1+trans1:phase1+trans1+phase2] = 3.0
-
-    gamma_s[phase1+trans1+phase2:phase1+trans1+phase2+trans2] = np.linspace(-np.arccos(1.0/3.0), 0.0, trans2)
-    ny[phase1+trans1+phase2:phase1+trans1+phase2+trans2] = 3.0
-
-    ny[-phase3:] = 3.0
-
-    control_inputs = np.vstack((gamma_s, ny, nx)).T
-    np.savetxt("control_inputs.txt", control_inputs, header="gamma_s(rad) ny(nx) nx", fmt="%.6f")
-    return control_inputs
 
 if __name__ == "__main__":
+    from pathlib import Path
     dt = 0.01
-    steps = 1600
-    init_pos = (0.0, 0.0, 1000.0)  # 飞机起始位置
+    init_pos = (0.0, 0.0, 1000.0)  # 起始高度
+    turn_segment = generate_level_turn_segment(ny_max=9.0, duration=300, transition=100)    #最大过载的转弯航迹
+    straight = np.tile([[0.0, 1.0, 0.0]], (300, 1))  # 匀速直飞段
+    trajectory = np.vstack([straight, turn_segment, straight])  # 总轨迹拼接
+    np.savetxt("control_inputs.txt", trajectory, header="gamma_s(rad) ny(nx) nx", fmt="%.6f") #保存飞机过载参数
 
-    control_inputs = generate_control_inputs(steps, dt) #生成了过载的数组
-    attitude = compute_attitude_from_controls(control_inputs, dt) #根据过载的数组生成姿态
-    simulate_from_attitude(attitude, dt, init_pos=init_pos) #根据姿态和初始位置绘制航迹
+    attitude = compute_attitude_from_controls(trajectory, dt)
+    simulate_from_attitude(attitude, dt, init_pos=init_pos)
