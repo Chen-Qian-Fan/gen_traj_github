@@ -1,4 +1,6 @@
 import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.lines as mlines
 
 def compute_attitude_from_controls(control_inputs, dt, v0=150.0, theta0=0.0, psi_s0=0.0):
     """
@@ -67,3 +69,51 @@ def compute_attitude_from_controls(control_inputs, dt, v0=150.0, theta0=0.0, psi
     np.savetxt('aircraft_attitude_vectors.txt', attitude_array, fmt='%.6f',
                header='time theta psi_s gamma_s f_x f_y f_z r_x r_y r_z u_x u_y u_z')
     return attitude_array
+
+
+def simulate_from_attitude(attitude_array, dt):
+    x, y, z = [0], [0], [1000.0]  # 初始位置 z=1000
+
+    for i in range(1, len(attitude_array)):
+        f = attitude_array[i-1, 4:7]  # 使用上一帧的机头方向
+        v = 150.0  # 速度恒定
+        dx, dy, dz = v * f * dt
+        x.append(x[-1] + dx)
+        y.append(y[-1] + dy)
+        z.append(z[-1] + dz)
+
+    x, y, z = np.array(x), np.array(y), np.array(z)
+
+    fig = plt.figure(figsize=(10, 8))
+    ax = fig.add_subplot(111, projection='3d')
+    ax.plot(x, y, z, label='Trajectory')
+
+    ax.scatter(x[0], y[0], z[0], color='black', s=50, label='Start Point')
+    start_point = mlines.Line2D([], [], color='black', marker='o', linestyle='None', markersize=8, label='Start Point')
+
+    ax.legend(handles=[start_point])
+    ax.set_xlabel('X (m)')
+    ax.set_ylabel('Y (m)')
+    ax.set_zlabel('Z (m)')
+    ax.set_title('Flight Trajectory')
+    ax.grid(True)
+    plt.show()
+
+    # 新增姿态角随时间变化图
+    time = attitude_array[:, 0]
+    theta = np.rad2deg(attitude_array[:, 1])
+    psi = np.rad2deg(attitude_array[:, 2])
+    gamma = np.rad2deg(attitude_array[:, 3])
+
+    plt.figure(figsize=(10, 5))
+    plt.plot(time, theta, label='Pitch θ (deg)', color='green')
+    plt.plot(time, psi, label='Yaw ψ (deg)', color='red')
+    plt.plot(time, gamma, label='Roll γ (deg)', color='blue')
+    plt.xlabel('Time (s)')
+    plt.ylabel('Angle (degrees)')
+    plt.title('Attitude Angles over Time')
+    plt.grid(True)
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig('attitude_angles_plot.png')
+    plt.show()
