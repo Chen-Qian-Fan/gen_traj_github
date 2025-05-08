@@ -1,6 +1,4 @@
 import numpy as np
-from aircraft_attitude_calc import compute_attitude_from_controls
-from aircraft_attitude_calc import simulate_from_attitude
 from aircraft_turn_genetation import generate_level_turn_segment, generate_pitch_up_segment, generate_dive_segment
 from flight_attitude_calc import simulate_with_attitude, plot_enu_trajectory, plot_attitude,save_position_trajectory, save_full_trajectory
 
@@ -29,6 +27,5 @@ if __name__ == "__main__":
     plot_enu_trajectory(pos)
     save_position_trajectory(pos)
     plot_attitude(att, dt=0.01)
-    save_full_trajectory(pos, vel, att, dt=0.01,
-                         filename="aircraft_full_trajectory.txt")
+    save_full_trajectory(pos, vel, att, dt=0.01, filename="aircraft_full_trajectory.txt")
 

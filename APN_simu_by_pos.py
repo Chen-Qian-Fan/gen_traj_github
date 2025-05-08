@@ -158,6 +158,19 @@ def run_apn_simulation(B_trajectory, A_pos_init, A_vel_init, dt=0.1, hit_thresho
     plt.title('Closing Velocity Over Time')
     plt.grid(True)
     plt.show()
+    # —— 在这里插入：保存时间、A、B 坐标和它们之间距离到 txt ——
+    # times: 基于 dt 计算的时间序列
+    times = np.arange(len(distances)) * dt
+    # data: 一次性把 time | A_x A_y A_z | B_x B_y B_z | distance 合并
+    data = np.column_stack((times, A_positions, B_positions, distances))
+    # 写入文件
+    np.savetxt(
+        'AB_trajectory_with_distance.txt',
+        data,
+        header='time A_x A_y A_z B_x B_y B_z distance',
+        comments='',
+        fmt='%.6f'
+    )
 
     return hit_detected
 
@@ -165,8 +178,8 @@ def run_apn_simulation(B_trajectory, A_pos_init, A_vel_init, dt=0.1, hit_thresho
 
 if __name__ == "__main__":
     B_trajectory = load_B_trajectory("aircraft_position_trajectory.txt")
-    A_pos_init = np.array([-5000.0, 0.0, 1000.0])
-    A_vel_init = np.array([500.0, 0.0, 0.0])
+    A_pos_init = np.array([0.0, -5000.0, 1000.0])
+    A_vel_init = np.array([0, 500.0, 0.0])
     dt = 0.01
     hit_threshold = 100.0
     run_apn_simulation(B_trajectory, A_pos_init, A_vel_init, dt, hit_threshold)
