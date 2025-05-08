@@ -4,7 +4,7 @@ from pathlib import Path
 from apn_guidance_core import apn_guidance_step, interpolate_parameter
 
 def load_B_trajectory(filepath):
-    return np.loadtxt(filepath)
+    return np.loadtxt(filepath, skiprows=1)
 def run_apn_simulation(B_trajectory, A_pos_init, A_vel_init, dt=0.1, hit_threshold=400.0):
     """
     模拟拦截器A对目标B进行APN拦截。
@@ -165,8 +165,8 @@ def run_apn_simulation(B_trajectory, A_pos_init, A_vel_init, dt=0.1, hit_thresho
 
 if __name__ == "__main__":
     B_trajectory = load_B_trajectory("aircraft_position_trajectory.txt")
-    A_pos_init = np.array([-5000.0, 0.0, 2000.0])
+    A_pos_init = np.array([-5000.0, 0.0, 1000.0])
     A_vel_init = np.array([500.0, 0.0, 0.0])
     dt = 0.01
-    hit_threshold = 600.0
+    hit_threshold = 100.0
     run_apn_simulation(B_trajectory, A_pos_init, A_vel_init, dt, hit_threshold)

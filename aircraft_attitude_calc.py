@@ -28,7 +28,7 @@ def compute_attitude_from_controls(control_inputs, dt, v0=150.0, theta0=0.0, psi
         if i < steps - 1:
             theta_dot = g / v[i] * (ny[i] * np.cos(gamma_s[i]) - np.cos(theta[i]))
             v_dot = g * (nx[i] - np.sin(theta[i]))
-            psi_s_dot = -g / v[i] * (ny[i] * np.sin(gamma_s[i])) / np.cos(theta[i])
+            psi_s_dot = g / v[i] * (ny[i] * np.sin(gamma_s[i])) / np.cos(theta[i])
 
             theta[i+1] = theta[i] + theta_dot * dt
             v[i+1] = v[i] + v_dot * dt
