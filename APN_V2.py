@@ -17,31 +17,35 @@ import shutil
 from mpl_toolkits.mplot3d import Axes3D
 import os
 from datetime import datetime
-def read_trajectory(file_path):
+def read_full_trajectory(file_path):
     """
-    读取飞机位置轨迹文件
-    第一行跳过（标题），后续每行 [x, y, z]
-    返回：positions (N×3 数组)
+    读取完整轨迹文件，只提取 Time, East, North, Up 四列
+    返回：
+      times    — (N,) 时间数组（s）
+      positions— (N,3) 位置数组 [E, N, U]（m）
     """
-    data = np.loadtxt(file_path, skiprows=1)
-    return data  # shape (N,3)
+    data = np.loadtxt(file_path,
+                      skiprows=1,
+                      usecols=(0,1,2,3))   # Time, East, North, Up :contentReference[oaicite:0]{index=0}:contentReference[oaicite:1]{index=1}
+    times = data[:, 0]
+    positions = data[:, 1:4]
+    return times, positions
 
-def compute_kinematics(positions, dt):
+def compute_kinematics(positions, times):
     """
-    由位置求速度与加速度
-    positions: (N,3)，dt: 采样时间间隔
-    返回：velocities (N,3)、accelerations (N,3)
+    由不等距时间序列计算速度与加速度
+    positions: (N,3)，times: (N,)
     """
-    # 速度
+    N = positions.shape[0]
     v = np.zeros_like(positions)
-    v[1:] = (positions[1:] - positions[:-1]) / dt
-    v[0]  = v[1]  # 第一帧用第二帧速度近似
-
-    # 加速度
+    # 逐步计算速度
+    dt = times[1:] - times[:-1]                       # 每步的实际Δt
+    v[1:] = (positions[1:] - positions[:-1]) / dt[:,None]
+    v[0]  = v[1]                                      # 首点用第二点近似
+    # 逐步计算加速度
     a = np.zeros_like(positions)
-    a[1:] = (v[1:] - v[:-1]) / dt
+    a[1:] = (v[1:] - v[:-1]) / dt[:,None]
     a[0]  = a[1]
-
     return v, a
 
 def compute_attitude(velocities):
@@ -55,54 +59,45 @@ def compute_attitude(velocities):
     horizontal_speed = np.linalg.norm(velocities[:,:2], axis=1)
     pitches  = np.degrees(np.arctan2(velocities[:,2], horizontal_speed))
     return headings, pitches
-def apn_guidance(B_pos, B_vel, dt, A0, vA0, N=3.0, intercept_threshold=10.0):
-    """
-    添加拦截判断：当 ||B_pos - A_pos|| < intercept_threshold 时停止
-    返回：A_pos (M,3)、A_vel (M,3)、intercept_idx (int or None)
-    """
-    num = B_pos.shape[0]
-    A_pos = np.zeros((num, 3))
-    A_vel = np.zeros((num, 3))
+def apn_guidance(times, B_pos, B_vel, A0, vA0, N=3.0, intercept_threshold=10.0):
+    num = times.shape[0]
+    A_pos = np.zeros((num,3))
+    A_vel = np.zeros((num,3))
     A_pos[0], A_vel[0] = A0, vA0
     speed = np.linalg.norm(vA0)
-
-    LOS_prev = (B_pos[0] - A0)
-    LOS_prev /= np.linalg.norm(LOS_prev)
-
+    LOS_prev = (B_pos[0] - A0); LOS_prev /= np.linalg.norm(LOS_prev)
     intercept_idx = None
 
     for i in range(1, num):
-        # 1) LOS
+        dt_i = times[i] - times[i-1]   # 动态步长
+
+        # 1) 当前 LOS
         r_rel = B_pos[i-1] - A_pos[i-1]
         LOS    = r_rel / np.linalg.norm(r_rel)
 
-        # 2) 闭合速度 Vc
+        # 2) 闭合速度
         v_rel = B_vel[i-1] - A_vel[i-1]
         Vc    = np.dot(v_rel, LOS)
 
-        # 3) LOS 旋转率（带负号同向跟随）
-        lambda_dot = (LOS_prev - LOS) / dt
+        # 3) LOS 旋转率
+        lambda_dot = (LOS_prev - LOS) / dt_i
 
         # 4) 指令加速度
         a_cmd = N * Vc * lambda_dot
 
-        # 5) 更新速度、保持速率恒定
-        v_new = A_vel[i-1] + a_cmd * dt
+        # 5) 更新速度（保持模长不变）
+        v_new = A_vel[i-1] + a_cmd * dt_i
         v_new = v_new / np.linalg.norm(v_new) * speed
 
         # 6) 更新位置
-        p_new = A_pos[i-1] + v_new * dt
+        p_new = A_pos[i-1] + v_new * dt_i
 
-        # 存储
+        # 存储并判断拦截
         A_vel[i], A_pos[i], LOS_prev = v_new, p_new, LOS
-
-        # 7) 判断拦截
         dist = np.linalg.norm(B_pos[i] - p_new)
         if dist < intercept_threshold:
             intercept_idx = i
-            # 截断数组
-            A_pos = A_pos[:i+1]
-            A_vel = A_vel[:i+1]
+            A_pos = A_pos[:i+1]; A_vel = A_vel[:i+1]
             break
 
     return A_pos, A_vel, intercept_idx
@@ -125,7 +120,7 @@ def write_AB_trajectory(file_path, times, A_pos, B_pos, intercept_idx=None):
 
 if __name__ == "__main__":
     # 配置
-    input_file   = "aircraft_position_trajectory.txt"
+    input_file   = "aircraft_full_trajectory.txt"
     output_file  = "AB_trajectory_with_distance.txt"
     # —— 在写入文本和显示图像之前，先创建带时间戳的输出文件夹 ——
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -133,9 +128,9 @@ if __name__ == "__main__":
     sampling_hz  = 100.0
     dt           = 1.0 / sampling_hz
 
-    # 读取并处理 B 机轨迹
-    B_pos = read_trajectory(input_file)
-    B_vel, _ = compute_kinematics(B_pos, dt)
+    # 1. 读取 times 与 B_pos
+    times, B_pos = read_full_trajectory(input_file)
+    B_vel, _ = compute_kinematics(B_pos, times)
 
     # A 机初始状态
     A0  = np.array([ 0.0, -10000.0, 1000.0])
@@ -144,8 +139,7 @@ if __name__ == "__main__":
     thresh = 10.0  # 拦截阈值 (m)
 
     # 调用 APN 并获得拦点
-    A_pos, A_vel, idx_hit = apn_guidance(
-        B_pos, B_vel, dt, A0, vA0, N, intercept_threshold=thresh)
+    A_pos, A_vel, idx_hit = apn_guidance(times, B_pos, B_vel, A0, vA0, N, thresh)
 
     # 生成时间数组（截断到拦点）
     times = np.arange(A_pos.shape[0]) * dt
