@@ -12,7 +12,28 @@ rho = 1.225  # 空气密度（kg/m^3）
 C_d = 0.75  # 阻力系数（假定）
 A = 0.01  # 弹体迎风面积（m^2）
 m0 = 0.5  # 干扰弹初始质量（kg）
-mdot = 0.0  # 燃烧质量消耗率（kg/s），若无燃烧可设为0# —— 在这里定义抛射速度 v_eject ——
+mdot = 0.0  # 燃烧质量消耗率（kg/s），若无燃烧可设为0
+def R_x(phi):
+    return np.array([
+        [1,           0,            0],
+        [0,  np.cos(phi), -np.sin(phi)],
+        [0,  np.sin(phi),  np.cos(phi)],
+    ])
+
+def R_y(theta):
+    return np.array([
+        [ np.cos(theta), 0, np.sin(theta)],
+        [             0, 1,           0],
+        [-np.sin(theta), 0, np.cos(theta)],
+    ])
+
+def R_z(psi):
+    return np.array([
+        [ np.cos(psi), -np.sin(psi), 0],
+        [ np.sin(psi),  np.cos(psi), 0],
+        [           0,            0, 1],
+    ])
+
 def decoy_dynamics(t, y):
     """
     干扰弹动力学 ODE:

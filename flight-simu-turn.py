@@ -10,8 +10,8 @@ if __name__ == "__main__":
     pitch_segment = generate_pitch_up_segment(ny_max=3.0, duration=600, transition=100)      #最大过载的拉升航迹
     dive_down = generate_dive_segment(ny_min=0.7, duration=600, transition=100)             #最大过载俯冲航迹
     straight = np.tile([[0.0, 1.0, 0.0]], (600, 1))  # 匀速直飞段
-    trajectory = np.vstack([straight, turn_segment, straight])  # 总轨迹拼接 俯冲
-    #trajectory = np.vstack([straight, turn_segment, straight])  # 总轨迹拼接 转弯
+    #trajectory = np.vstack([straight, turn_segment, straight])  # 总轨迹拼接 俯冲
+    trajectory = np.vstack([straight, turn_segment, straight])  # 总轨迹拼接 转弯
     #trajectory = np.vstack([straight, pitch_segment, straight])  # 总轨迹拼接 抬头
     np.savetxt("control_inputs.txt", trajectory, header="gamma_s(rad) ny(nx) nx", fmt="%.6f") #保存飞机过载参数
 

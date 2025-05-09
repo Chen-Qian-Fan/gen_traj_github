@@ -12,22 +12,36 @@ simulate_decoy_trajectory.py
 
 import numpy as np
 import pandas as pd
-from AMMO_core import decoy_dynamics, simulate_one_decoy, plot_3d
 import os
 import shutil
 from datetime import datetime
-
-v_eject = 50.0                # 弹体相对飞机的发射初速度 (m/s)
+from AMMO_core import simulate_one_decoy, plot_3d, R_x, R_y, R_z
+from body_to_enu import body_to_enu   # 导入转换函数
 def load_launch_params_csv(filename):
     """
-    从 CSV 里读发射参数，返回 [(t_launch, dir_vec), ...]
+    从 CSV 里读发射参数，返回列表
+      [(t_launch, dir_body, v_eject), ...]
+    其中 dir_body 是机体坐标系下的速度向量 [H, R, U]。
     """
     df = pd.read_csv(filename)
+    # 校验
+    required = {'t_launch','dirR','dirH','dirU','v_eject'}
+    if not required.issubset(df.columns):
+        raise ValueError(f"缺少列: {required - set(df.columns)}")
+
     params = []
     for _, row in df.iterrows():
-        vec = np.array([row['dirE'], row['dirN'], row['dirU']], dtype=float)
-        params.append((float(row['t_launch']), vec))
+        t_launch = float(row['t_launch'])
+        # 注意顺序：[前向(机鼻), 右向(机翼), 上向]
+        dir_body = np.array([
+            row['dirH'],   # 前向
+            row['dirR'],   # 右向
+            row['dirU'],   # 上向
+        ], dtype=float)
+        v_eject = float(row['v_eject'])
+        params.append((t_launch, dir_body, v_eject))
     return params
+
 
 
 def load_aircraft_trajectory(filename):
@@ -51,7 +65,7 @@ def main():
     launch_params = load_launch_params_csv('launch_params.csv')
 
     records = []
-    for idx, (t_launch, dir_vec) in enumerate(launch_params, start=1):
+    for idx, (t_launch, dir_body, v_eject) in enumerate(launch_params, start=1):
         # 1. 获取飞机状态
         r0 = np.array([
             np.interp(t_launch, t_air, E_air),
@@ -63,13 +77,27 @@ def main():
             np.interp(t_launch, t_air, VN),
             np.interp(t_launch, t_air, VU),
         ])
-
-        # 2. 规范化方向向量并计算弹体初速度
-        norm = np.linalg.norm(dir_vec)
-        if norm < 1e-8:
-            raise ValueError(f"第 {idx} 个方向向量近似为零向量：{dir_vec}")
-        dir_unit = dir_vec / norm
-        v0 = v_air + v_eject * dir_unit
+        # 2. 从机体系到 ENU 系的方向变换
+        # 2.1 取出 Roll, Pitch, Heading（rad）
+        idx = (np.abs(traj['Time'] - t_launch)).argmin()
+        row = traj.iloc[idx]
+        roll = (row['Roll'])
+        pitch = (row['Pitch'])
+        yaw = (row['Heading'])
+        # 插入：打印当前 roll（单位：弧度）
+        print(f"Decoy {idx} @ t={t_launch:.2f}s  roll = {roll:.2f}rad")
+        # 2.2 构造机体系下的相对初速度向量 v_body
+        #    dir_body 已经是机体坐标系下的单位方向 [H, R, U]
+        v_body = v_eject * np.asarray(dir_body)
+        # 2.3 通过 body_to_enu 函数把相对速度转换到 ENU
+        #    函数内部会自动做 deg→rad 并构造旋转矩阵
+        v_rel_enu = body_to_enu(v_body, roll, pitch, yaw, degrees=False)
+        # 2.4 与飞机大地系速度叠加，得到弹体大地系初速度
+        v0 = v_air + v_rel_enu
+        # 计算并打印 v0 与水平面的仰角
+        horiz_speed = np.hypot(v0[0], v0[1])  # 水平分量大小
+        elev_angle = np.degrees(np.arctan2(v0[2], horiz_speed))
+        print(f"Decoy {idx} 弹道与水平面夹角 = {elev_angle:.2f}°")
 
         # 3. 仿真
         times, poses = simulate_one_decoy(t_launch, r0, v0)
@@ -83,8 +111,8 @@ def main():
     print(f"已写入 {txt_path}")
 
     # 定义你要显示的时间窗口：
-    t_start = 6
-    t_end = 11.0
+    t_start = 5
+    t_end = 8.0
 
     plot_3d(out_df, traj, t_start, t_end, out_dir)
 
