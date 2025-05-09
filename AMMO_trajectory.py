@@ -13,14 +13,21 @@ simulate_decoy_trajectory.py
 import numpy as np
 import pandas as pd
 from AMMO_core import decoy_dynamics, simulate_one_decoy, plot_3d
+import os
+import shutil
+from datetime import datetime
 
-# 抛射参数
-# 例如：t=1 时沿 [1,0,1] 抛射；t=2 时沿 [0,1,1] 抛射
-launch_params = [
-    (6.0, np.array([1.0, 0.0, 0.0])),
-    (8.0, np.array([0.0, 1.0, 0.0])),
-]
 v_eject = 50.0                # 弹体相对飞机的发射初速度 (m/s)
+def load_launch_params_csv(filename):
+    """
+    从 CSV 里读发射参数，返回 [(t_launch, dir_vec), ...]
+    """
+    df = pd.read_csv(filename)
+    params = []
+    for _, row in df.iterrows():
+        vec = np.array([row['dirE'], row['dirN'], row['dirU']], dtype=float)
+        params.append((float(row['t_launch']), vec))
+    return params
 
 
 def load_aircraft_trajectory(filename):
@@ -30,10 +37,18 @@ def load_aircraft_trajectory(filename):
 
 
 def main():
+    # —— 1. 创建输出目录，并拷贝输入文件 ——
+    date_str = datetime.now().strftime('%m%d%H%M')
+    out_dir = f"AMMO_{date_str}"
+    os.makedirs(out_dir, exist_ok=True)
+    shutil.copy('aircraft_full_trajectory.txt', out_dir)
+    shutil.copy('launch_params.csv', out_dir)
     traj = load_aircraft_trajectory('aircraft_full_trajectory.txt')
     t_air = traj['Time'].values
     E_air, N_air, U_air = traj['East'].values, traj['North'].values, traj['Up'].values
     VE, VN, VU = traj['VE'].values, traj['VN'].values, traj['VU'].values
+
+    launch_params = load_launch_params_csv('launch_params.csv')
 
     records = []
     for idx, (t_launch, dir_vec) in enumerate(launch_params, start=1):
@@ -63,14 +78,15 @@ def main():
 
     # 4. 输出 TXT 文件
     out_df = pd.DataFrame(records, columns=['decoy_id', 'Time', 'East', 'North', 'Up'])
-    out_df.to_csv('decoy_trajectories.txt', index=False, float_format='%.3f')
-    print("已写入 decoy_trajectories.txt")
+    txt_path = os.path.join(out_dir, 'decoy_trajectories.txt')
+    out_df.to_csv(txt_path, index=False, float_format='%.3f')
+    print(f"已写入 {txt_path}")
 
     # 定义你要显示的时间窗口：
     t_start = 6
     t_end = 11.0
 
-    plot_3d(out_df, traj, t_start, t_end)
+    plot_3d(out_df, traj, t_start, t_end, out_dir)
 
 
 if __name__ == '__main__':

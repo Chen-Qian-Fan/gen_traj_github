@@ -123,7 +123,7 @@ if __name__ == "__main__":
     input_file   = "aircraft_full_trajectory.txt"
     output_file  = "AB_trajectory_with_distance.txt"
     # —— 在写入文本和显示图像之前，先创建带时间戳的输出文件夹 ——
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now().strftime("%m%d%H%M")
     out_dir = f"APN_{timestamp}"
     sampling_hz  = 100.0
     dt           = 1.0 / sampling_hz

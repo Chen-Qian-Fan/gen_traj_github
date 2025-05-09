@@ -18,3 +18,5 @@ Release
 *.pyc
 *.txt
 APN_20*
+*.csv
+*.png

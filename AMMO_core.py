@@ -2,6 +2,7 @@
 from scipy.integrate import solve_ivp
 import matplotlib.pyplot as plt
 import numpy as np
+import os
 
 sim_duration = 20.0  # 每枚弹仿真时长（s）
 dt_save = 0.01  # 数据保存时间步长
@@ -41,11 +42,12 @@ def simulate_one_decoy(t0, r0, v0):
     times = sol.t + t0
     positions = sol.y[:3].T
     return times, positions
-def plot_3d(out_df, traj, t_start, t_end):
+def plot_3d(out_df, traj, t_start, t_end, out_dir):
     """
-    三维绘图，只显示 [t_start, t_end] 时间段内的数据。
+    三维绘图，只显示 [t_start, t_end] 时间段内的数据，并保存到指定目录。
     - out_df: decoy DataFrame，含 ['decoy_id','Time','East','North','Up']
     - traj: 原始飞机轨迹 DataFrame，含 ['Time','East','North','Up']
+    - out_dir: 输出目录路径字符串
     """
     # 过滤飞机轨迹
     mask_air = (traj['Time'] >= t_start) & (traj['Time'] <= t_end)
@@ -63,9 +65,8 @@ def plot_3d(out_df, traj, t_start, t_end):
 
     for decoy_id, group in df_f.groupby('decoy_id'):
         ax.plot(group['East'], group['North'], group['Up'], '-', label=f'Decoy {decoy_id}')
-        # 如果起始点也在窗口内，就标注
-        launch_pts = group.groupby('decoy_id').first()
-        pt = launch_pts.loc[decoy_id]
+        # 标注发射点（如果在窗口内）
+        pt = group.iloc[0]
         ax.scatter(pt['East'], pt['North'], pt['Up'], s=60, marker='o',
                    label=f'Launch {decoy_id}')
 
@@ -75,5 +76,9 @@ def plot_3d(out_df, traj, t_start, t_end):
     ax.set_title(f'3D Trajectories [{t_start}s to {t_end}s]')
     ax.legend(loc='best')
     plt.tight_layout()
-    plt.savefig(f'trajectory_3d_{t_start:.1f}_{t_end:.1f}.png', dpi=300)
+
+    # 保存到指定目录
+    filename = f'trajectory_3d_{t_start:.1f}_{t_end:.1f}.png'
+    save_path = os.path.join(out_dir, filename)
+    plt.savefig(save_path, dpi=300)
     plt.show()
