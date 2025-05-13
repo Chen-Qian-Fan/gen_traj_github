@@ -133,7 +133,7 @@ if __name__ == "__main__":
     B_vel, _ = compute_kinematics(B_pos, times)
 
     # A 机初始状态
-    A0  = np.array([ 0.0, -10000.0, 1000.0])
+    A0  = np.array([ 0.0, -10000.0, 2000.0])
     vA0 = np.array([ 0.0,   1000.0,    0.0])
     N   = 3.0
     thresh = 10.0  # 拦截阈值 (m)
@@ -145,7 +145,7 @@ if __name__ == "__main__":
     times = np.arange(A_pos.shape[0]) * dt
 
     # 写入文件，并打印拦截信息
-    #write_AB_trajectory(output_file, times, A_pos, B_pos, intercept_idx=idx_hit)
+    write_AB_trajectory(output_file, times, A_pos, B_pos, intercept_idx=idx_hit)
     if idx_hit is not None:
         print(f"拦截发生在 t = {times[idx_hit]:.3f} s，"
               f"位置 A = {A_pos[idx_hit]}, B = {B_pos[idx_hit]}")

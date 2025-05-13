@@ -111,8 +111,8 @@ def main():
     print(f"已写入 {txt_path}")
 
     # 定义你要显示的时间窗口：
-    t_start = 5
-    t_end = 8.0
+    t_start = 4
+    t_end = 7.0
 
     plot_3d(out_df, traj, t_start, t_end, out_dir)
 
