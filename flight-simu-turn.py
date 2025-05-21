@@ -6,7 +6,7 @@ if __name__ == "__main__":
     from pathlib import Path
     dt = 0.01
     init_pos = (0.0, 0.0, 1000.0)  # 起始高度
-    turn_segment = generate_level_turn_segment(ny_max=3.0, duration=1800, transition=100)    #最大过载的转弯航迹
+    turn_segment = generate_level_turn_segment(ny_max=3.0, duration=800, transition=100)    #最大过载的转弯航迹
     pitch_segment = generate_pitch_up_segment(ny_max=3.0, duration=500, transition=100)      #最大过载的拉升航迹
     dive_down = generate_dive_segment(ny_min=-1, duration=500, transition=100)             #最大过载俯冲航迹
     straight = np.tile([[0.0, 1.0, 0.0]], (500, 1))  # 匀速直飞段
@@ -19,7 +19,7 @@ if __name__ == "__main__":
         trajectory,
         dt=0.01,
         init_pos=(0.0, 0.0, 1000.0),
-        init_speed=340.0,
+        init_speed=170.0,
         init_pitch=0.0,
         init_heading=0.0
     )

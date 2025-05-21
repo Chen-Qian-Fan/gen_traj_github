@@ -112,7 +112,7 @@ def main():
 
     # 定义你要显示的时间窗口：
     t_start = 4
-    t_end = 7.0
+    t_end = 8
 
     plot_3d(out_df, traj, t_start, t_end, out_dir)
 

@@ -133,8 +133,8 @@ if __name__ == "__main__":
     B_vel, _ = compute_kinematics(B_pos, times)
 
     # A 机初始状态
-    A0  = np.array([ 0.0, -10000.0, 2000.0])
-    vA0 = np.array([ 0.0,   1000.0,    0.0])
+    A0  = np.array([ 0.0, -5000.0, 1000.0])
+    vA0 = np.array([ 0.0,   340.0,    0.0])
     N   = 3.0
     thresh = 10.0  # 拦截阈值 (m)
 
