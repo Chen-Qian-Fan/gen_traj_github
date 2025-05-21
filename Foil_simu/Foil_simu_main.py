@@ -9,7 +9,44 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 from simulator import simulate_all_cases
-from io_utils import load_aircraft_trajectory
+from io_utils import load_aircraft_trajectory, load_launch_params_csv
+def generate_snapshots_display(results, traj_df, t_launch, duration, dt_snap):
+    """
+    每隔 dt_snap（秒）生成一次快照图，直接 plt.show() 显示当前时刻飞机和干扰弹位置。
+    """
+    t_end = t_launch + duration
+    for t in np.arange(t_launch, t_end + 1e-6, dt_snap):
+        # --- 飞机位置（插值） ---
+        E_air = np.interp(t, traj_df['Time'], traj_df['East'])
+        N_air = np.interp(t, traj_df['Time'], traj_df['North'])
+        U_air = np.interp(t, traj_df['Time'], traj_df['Up'])
+
+        # --- 弹体位置 ---
+        decoy_pts = []
+        for (alpha0, table_idx), (times, positions) in results.items():
+            idx = np.abs(times - t).argmin()
+            decoy_pts.append((alpha0, table_idx, positions[idx]))
+
+        # --- 绘图 ---
+        fig = plt.figure(figsize=(6,6))
+        ax  = fig.add_subplot(111, projection='3d')
+        ax.scatter(E_air, N_air, U_air,
+                   c='k', s=60, marker='^', label='Aircraft')
+        for alpha0, table_idx, pos in decoy_pts:
+            ax.scatter(pos[0], pos[1], pos[2],
+                       s=30,
+                       label=f'α{alpha0}° set{table_idx}')
+        ax.set_title(f'Time = {t:.1f}s')
+        ax.set_xlabel('East (m)')
+        ax.set_ylabel('North (m)')
+        ax.set_zlabel('Up (m)')
+        ax.legend(loc='upper right', fontsize='small')
+        plt.tight_layout()
+
+        # 不保存，直接显示
+        plt.show()
+        # 若想下一张继续，请手动关闭当前弹出的窗口
+
 
 def main():
     # 输入文件路径
@@ -66,6 +103,31 @@ def main():
     ax.set_title('Foil Trajectories for Different AoA and Tables')
     ax.legend(loc='best')
     plt.tight_layout()
+
+    traj_txt   = 'aircraft_full_trajectory.txt'
+    launch_csv = 'launch_params.csv'
+    # ←—— 新增：加载发射时刻和参数
+    launches = load_launch_params_csv(launch_csv)
+    t_launch, dir_body_unit, v_eject = launches[0]
+
+    # 输出目录
+    out_dir = 'FoilSim_Results'
+    os.makedirs(out_dir, exist_ok=True)
+
+    # 批量仿真
+    results = simulate_all_cases(launch_csv, traj_txt, alpha0_list, dt)
+
+    # … 原有的整条轨迹图 …
+
+    # 新增：生成快照
+    traj_df = load_aircraft_trajectory(traj_txt)
+    # 替代之前的 generate_snapshots 调用
+    generate_snapshots_display(
+        results, traj_df,
+        t_launch=t_launch,
+        duration=2.0,
+        dt_snap=0.1
+    )
 
     # 保存图像
     img_path = os.path.join(out_dir, 'foil_trajectories_3d.png')
