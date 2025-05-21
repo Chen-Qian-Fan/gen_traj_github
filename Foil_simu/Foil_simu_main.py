@@ -9,7 +9,7 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 from simulator import simulate_all_cases
-
+from io_utils import load_aircraft_trajectory
 
 def main():
     # 输入文件路径
@@ -39,12 +39,25 @@ def main():
         ))
         np.savetxt(filepath, data, fmt='%.6f', delimiter=',', header=header, comments='')
         print(f"Saved {filepath}")
+    # 加载飞机轨迹
+    traj_df = load_aircraft_trajectory(traj_txt)
+    t_launch = 8  # 你的发射时刻
+    t_end = t_launch + 2.0
 
+    # 过滤飞机轨迹
+    mask_air = (traj_df['Time'] >= t_launch) & (traj_df['Time'] <= t_end)
+    E_air_f = traj_df.loc[mask_air, 'East'].values
+    N_air_f = traj_df.loc[mask_air, 'North'].values
+    U_air_f = traj_df.loc[mask_air, 'Up'].values
     # 绘制三维轨迹对比图
     fig = plt.figure(figsize=(10,8))
     ax = fig.add_subplot(111, projection='3d')
+
+    # 先画飞机
+    ax.plot(E_air_f, N_air_f, U_air_f, 'k--', label='Aircraft')
     for (alpha0, table_idx), (times, positions) in results.items():
-        E, N, U = positions.T
+        mask = (times >= t_launch) & (times <= t_end)
+        E, N, U = positions[mask].T
         ax.plot(E, N, U, label=f'α{alpha0}° set{table_idx}')
 
     ax.set_xlabel('East (m)')
