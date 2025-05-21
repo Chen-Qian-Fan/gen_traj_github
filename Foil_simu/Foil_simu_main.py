@@ -17,45 +17,55 @@ from aero_table import load_aero_table
 # 如果你把快照显示函数放在 visual.py:
 # from visual import generate_snapshots_display
 
-def generate_snapshots_display(results, traj_df, launches, duration, dt_snap=0.1):
+def generate_snapshots_all(results, traj_df, launches, duration, dt_snap=0.1):
     """
-    每隔 dt_snap(s) 弹出一张快照，显示当前时刻所有飞机和干扰弹的位置。
-      results: simulate_all_cases 返回的 dict
-      traj_df: 飞机轨迹 DataFrame
-      launches: list of (t_launch, dir_body, v_eject)
-      duration: 自各发射起持续时长
+    针对所有发射事件，按全局时间生成快照，每张图上绘制飞机和所有已发射的弹体。
+
+    - results: simulate_all_cases 返回的 dict，key=(li,alpha0,ti), value=(times, positions)
+    - traj_df: 飞机轨迹 DataFrame
+    - launches: 列表 [(t_launch, dir_body, v_eject), ...]
+    - duration: 每次发射后的仿真时长 (s)
+    - dt_snap: 快照时间间隔 (s)
     """
-    for li, (t_launch, *_ ) in enumerate(launches):
-        t_end = t_launch + duration
-        for t in np.arange(t_launch, t_end + 1e-6, dt_snap):
-            # 飞机位置插值
-            E_air = np.interp(t, traj_df['Time'], traj_df['East'])
-            N_air = np.interp(t, traj_df['Time'], traj_df['North'])
-            U_air = np.interp(t, traj_df['Time'], traj_df['Up'])
+    # 计算全局起止时间
+    t_starts = [t for (t, _, _) in launches]
+    t_start = min(t_starts)
+    t_end = max(t_starts) + duration
+    # 全局时间步
+    for t in np.arange(t_start, t_end + 1e-6, dt_snap):
+        # --- 1) 飞机位置（插值） ---
+        E_air = np.interp(t, traj_df['Time'], traj_df['East'])
+        N_air = np.interp(t, traj_df['Time'], traj_df['North'])
+        U_air = np.interp(t, traj_df['Time'], traj_df['Up'])
 
-            fig = plt.figure(figsize=(6,6))
-            ax  = fig.add_subplot(111, projection='3d')
-            # 画飞机
-            ax.scatter(E_air, N_air, U_air,
-                       c='k', s=60, marker='^', label=f'Aircraft (launch {li})')
+        fig = plt.figure(figsize=(6, 6))
+        ax = fig.add_subplot(111, projection='3d')
+        # 飞机
+        ax.scatter(E_air, N_air, U_air,
+                   c='k', s=80, marker='^', label='Aircraft')
 
-            # 画各弹
-            for (x_li, alpha0, ti), (times, poses) in results.items():
-                if x_li != li:
-                    continue
-                idx = np.abs(times - t).argmin()
-                pos = poses[idx]
-                ax.scatter(pos[0], pos[1], pos[2],
-                           s=30, label=f'α{alpha0}° set{ti}')
+        # --- 2) 所有弹体 ---
+        for (li, alpha0, ti), (times, positions) in results.items():
+            # 该弹只有在 t_launch<=t<=t_launch+duration 时才有效
+            t_launch = launches[li][0]
+            if not (t_launch <= t <= t_launch + duration):
+                continue
+            # 找最接近的索引
+            idx = np.abs(times - t).argmin()
+            Ex, Nx, Ux = positions[idx]
+            ax.scatter(Ex, Nx, Ux,
+                       s=40,
+                       label=f'L{li} α{alpha0}° set{ti}')
 
-            ax.set_title(f'Launch {li} @ t={t:.1f}s')
-            ax.set_xlabel('East (m)')
-            ax.set_ylabel('North (m)')
-            ax.set_zlabel('Up (m)')
-            ax.legend(loc='upper right', fontsize='small')
-            plt.tight_layout()
-            plt.show()
-            # 关闭后手动继续到下一帧
+        ax.set_title(f'Time = {t:.1f} s')
+        ax.set_xlabel('East (m)')
+        ax.set_ylabel('North (m)')
+        ax.set_zlabel('Up (m)')
+        ax.legend(loc='upper right', fontsize='small')
+        plt.tight_layout()
+        plt.show()
+        # 关闭窗口后会继续到下一快照
+
 
 def main():
     # 输入文件
@@ -128,13 +138,12 @@ def main():
     plt.show()
 
     # 快照显示：每 0.1 s 展示飞机及所有弹位置
-    generate_snapshots_display(
+    generate_snapshots_all(
         results=results,
         traj_df=traj_df,
         launches=launches,
         duration=duration,
         dt_snap=0.1
     )
-
 if __name__ == '__main__':
     main()

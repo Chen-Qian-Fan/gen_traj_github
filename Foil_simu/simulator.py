@@ -3,7 +3,7 @@ from io_utils import load_aircraft_trajectory, load_launch_params_csv
 from attitude import load_attitude_from_df
 from aero_table import load_aero_table
 from dynamics import step_euler
-from coords import b2e
+from coords import b2e, R_y
 
 __all__ = ["simulate_all_cases"]
 
@@ -99,8 +99,9 @@ def simulate_all_cases(launch_csv: str,
             # Enumerate each initial AoA
             for alpha0 in alpha0_list:
                 # Build body-frame direction vector from AoA in x–z plane
-                a0       = np.deg2rad(alpha0)
-                dir_body = np.array([np.cos(a0), 0.0, np.sin(a0)])
+                a0 = np.deg2rad(alpha0)  # α0 转成弧度
+                dir_body = R_y(a0).dot(dir_body_base)  # 仍在机体坐标系
+                dir_body /= np.linalg.norm(dir_body)  # 归一化
 
                 # Key identifies (which launch, which AoA, which table)
                 key = (li, alpha0, ti)
