@@ -15,6 +15,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import shutil
 from mpl_toolkits.mplot3d import Axes3D
+import argparse
 import os
 import json
 from datetime import datetime
@@ -133,9 +134,14 @@ if __name__ == "__main__":
     # 配置
     input_file   = "aircraft_full_trajectory.txt"
     output_file  = "AB_trajectory_with_distance.txt"
-    # —— 在写入文本和显示图像之前，先创建带时间戳的输出文件夹 ——
-    timestamp = datetime.now().strftime("%m%d%H%M")
-    out_dir = f"APN_{timestamp}"
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--out_dir', required=True,
+                        help="输出目录，脚本不会再自己创建带时间戳的目录")
+    args = parser.parse_args()
+
+    out_dir = args.out_dir
+    os.makedirs(out_dir, exist_ok=True)
+
     sampling_hz  = 100.0
     dt           = 1.0 / sampling_hz
 

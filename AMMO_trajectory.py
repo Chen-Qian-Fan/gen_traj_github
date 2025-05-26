@@ -18,6 +18,8 @@ import shutil
 from datetime import datetime
 from AMMO_core import simulate_one_decoy, plot_3d, R_x, R_y, R_z
 from body_to_enu import body_to_enu   # 导入转换函数
+import argparse
+
 def load_config(filename):
     """一次性读取整个 JSON 配置，返回 dict。"""
     with open(filename, 'r', encoding='utf-8') as f:
@@ -46,9 +48,14 @@ def load_aircraft_trajectory(filename):
 
 def main():
     # —— 1. 创建输出目录，并拷贝输入文件 ——
-    date_str = datetime.now().strftime('%m%d%H%M')
-    out_dir = f"AMMO_{date_str}"
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--out_dir', required=True,
+                        help="输出目录，与 APN_V2 保持一致")
+    args = parser.parse_args()
+
+    out_dir = args.out_dir
     os.makedirs(out_dir, exist_ok=True)
+
     shutil.copy('aircraft_full_trajectory.txt', out_dir)
     shutil.copy('apn_config.json', out_dir)      # 复制 JSON 配置文件
     traj = load_aircraft_trajectory('aircraft_full_trajectory.txt')
