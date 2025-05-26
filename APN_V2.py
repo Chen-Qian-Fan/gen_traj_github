@@ -16,6 +16,7 @@ import matplotlib.pyplot as plt
 import shutil
 from mpl_toolkits.mplot3d import Axes3D
 import os
+import json
 from datetime import datetime
 def read_full_trajectory(file_path):
     """
@@ -119,6 +120,16 @@ def write_AB_trajectory(file_path, times, A_pos, B_pos, intercept_idx=None):
 
 
 if __name__ == "__main__":
+    # 0) 读取配置
+    config_file = "apn_config.json"
+    with open(config_file, "r") as f:
+        all_cfg = json.load(f)
+    cfg = all_cfg["apn_sim"]
+    A0     = np.array(cfg["A0"])      # 导弹初始位置
+    vA0    = np.array(cfg["vA0"])     # 导弹初始速度
+    N      = float(cfg["N"])          # 导航常数
+    thresh = float(cfg["thresh"])     # 拦截阈值（m）
+
     # 配置
     input_file   = "aircraft_full_trajectory.txt"
     output_file  = "AB_trajectory_with_distance.txt"
@@ -131,12 +142,6 @@ if __name__ == "__main__":
     # 1. 读取 times 与 B_pos
     times, B_pos = read_full_trajectory(input_file)
     B_vel, _ = compute_kinematics(B_pos, times)
-
-    # A 机初始状态
-    A0  = np.array([ 0.0, -5000.0, 1000.0])
-    vA0 = np.array([ 0.0,   340.0,    0.0])
-    N   = 3.0
-    thresh = 10.0  # 拦截阈值 (m)
 
     # 调用 APN 并获得拦点
     A_pos, A_vel, idx_hit = apn_guidance(times, B_pos, B_vel, A0, vA0, N, thresh)
@@ -184,6 +189,9 @@ if __name__ == "__main__":
     # 2. 创建目录
     os.makedirs(out_dir, exist_ok=True)
     shutil.copy(input_file, os.path.join(out_dir, os.path.basename(input_file)))
+    # 复制配置文件
+    shutil.copy(config_file,
+                os.path.join(out_dir, os.path.basename(config_file)))
     # —— 重新写入 AB 文本到该目录 ——
     # 假设 output_file 原来是 "AB_trajectory_with_distance.txt"
     new_txt_path = os.path.join(out_dir, output_file)

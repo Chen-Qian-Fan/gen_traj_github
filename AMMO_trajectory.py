@@ -12,43 +12,37 @@ simulate_decoy_trajectory.py
 
 import numpy as np
 import pandas as pd
+import json
 import os
 import shutil
 from datetime import datetime
 from AMMO_core import simulate_one_decoy, plot_3d, R_x, R_y, R_z
 from body_to_enu import body_to_enu   # 导入转换函数
-def load_launch_params_csv(filename):
-    """
-    从 CSV 里读发射参数，返回列表
-      [(t_launch, dir_body, v_eject), ...]
-    其中 dir_body 是机体坐标系下的速度向量 [H, R, U]。
-    """
-    df = pd.read_csv(filename)
-    # 校验
-    required = {'t_launch','dirR','dirH','dirU','v_eject'}
-    if not required.issubset(df.columns):
-        raise ValueError(f"缺少列: {required - set(df.columns)}")
+def load_config(filename):
+    """一次性读取整个 JSON 配置，返回 dict。"""
+    with open(filename, 'r', encoding='utf-8') as f:
+        return json.load(f)
 
+def load_launch_params_json(filename):
+    """
+    从 JSON 中读取发射参数，格式应为顶层 key "launch_params": [[t, H, R, U, v], …]
+    返回列表 [(t_launch, dir_body: np.array, v_eject), …]
+    """
+    cfg = load_config(filename)
+    raw = cfg['launch_params']
     params = []
-    for _, row in df.iterrows():
-        t_launch = float(row['t_launch'])
-        # 注意顺序：[前向(机鼻), 右向(机翼), 上向]
-        dir_body = np.array([
-            row['dirH'],   # 前向
-            row['dirR'],   # 右向
-            row['dirU'],   # 上向
-        ], dtype=float)
-        v_eject = float(row['v_eject'])
-        params.append((t_launch, dir_body, v_eject))
+    for entry in raw:
+        if len(entry) != 5:
+            raise ValueError(f"每条记录必须有 5 个数字，收到 {len(entry)} 个")
+        t_launch, h, r, u, v_eject = entry
+        dir_body = np.array([h, r, u], dtype=float)
+        params.append((float(t_launch), dir_body, float(v_eject)))
     return params
-
-
 
 def load_aircraft_trajectory(filename):
     """读取飞机轨迹文件，返回 pandas.DataFrame 包含 Time, East, North, Up, VE, VN, VU."""
     df = pd.read_csv(filename, delim_whitespace=True)
     return df
-
 
 def main():
     # —— 1. 创建输出目录，并拷贝输入文件 ——
@@ -56,13 +50,13 @@ def main():
     out_dir = f"AMMO_{date_str}"
     os.makedirs(out_dir, exist_ok=True)
     shutil.copy('aircraft_full_trajectory.txt', out_dir)
-    shutil.copy('launch_params.csv', out_dir)
+    shutil.copy('apn_config.json', out_dir)      # 复制 JSON 配置文件
     traj = load_aircraft_trajectory('aircraft_full_trajectory.txt')
     t_air = traj['Time'].values
     E_air, N_air, U_air = traj['East'].values, traj['North'].values, traj['Up'].values
     VE, VN, VU = traj['VE'].values, traj['VN'].values, traj['VU'].values
 
-    launch_params = load_launch_params_csv('launch_params.csv')
+    launch_params = load_launch_params_json('apn_config.json')  # 只读取 "launch_params" 部分
 
     records = []
     for idx, (t_launch, dir_body, v_eject) in enumerate(launch_params, start=1):
