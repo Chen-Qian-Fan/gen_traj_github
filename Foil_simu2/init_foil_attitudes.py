@@ -112,8 +112,6 @@ def compute_fullburn_attitude(theta_s0, psi_s0,
 
     return theta_s, psi_s
 
-import numpy as np
-
 def compute_alpha_gamma(theta, psi, theta_s, psi_s, eps=1e-8):
     """
     Compute angle of attack (alpha) and roll angle (gamma) for foil simulation,
