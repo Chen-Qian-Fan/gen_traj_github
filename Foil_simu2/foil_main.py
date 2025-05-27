@@ -2,33 +2,33 @@
 """
 foil_main.py
 
-Main script for foil simulation with 3D position plotting:
+Main script for foil simulation:
 - Generate initial conditions for N foils (base + random speed)
-- Compute and store attitude angles θ_s (pitch) and ψ_s (yaw)
-- Integrate full dynamics (including 3D position in ENU)
-- Plot attitude θ_s and ψ_s over time
-- Every 0.1 s, produce a 3D scatter of positions and mark a moving marker
-- Axes limited to 0–50 meters for East, North, Up
-- Finally, plot 2D time series of East, North, Up positions for each foil
+- Compute and store attitude θ_s (pitch), ψ_s (yaw)
+- Compute α (angle of attack), γ (roll angle)
+- Compute lift L and drag D
+- Integrate full dynamics (V, θ, ψ, x_g, y_g, z_g)
+- Plot α, γ, L, D over time
 """
 
 import numpy as np
 import matplotlib.pyplot as plt
-from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
 
 from init_foil_attitudes import (
     generate_foil_initial_conditions,
-    compute_fullburn_attitude
+    compute_fullburn_attitude,
+    compute_alpha_gamma
 )
+from foil_aero_forces import choose_tables, compute_lift_drag
 from foil_dynamics import integrate_rk4
-from foil_aero_forces import choose_tables
 
 # === Simulation parameters ===
-count = 10
-t_max = 6    # total simulation time [s]
+count = 5
+t_max = 0.5    # total simulation time [s]
 dt    = 0.01   # time step [s]
 t_vec = np.arange(0.0, t_max + dt, dt)
 nt    = t_vec.size
+
 
 # Base speed for all foils
 base_speed = 200.0  # m/s
@@ -50,22 +50,26 @@ psi0   = np.arctan2(dx, dy)
 theta0 = np.arctan2(dz, np.hypot(dx, dy))
 
 # === 2. Preallocate trajectories ===
-# Attitude trajectories
 theta_s_traj = np.zeros((count, nt))  # pitch
 psi_s_traj   = np.zeros((count, nt))  # yaw
-# Position trajectories
-xg_traj = np.zeros((count, nt))
-yg_traj = np.zeros((count, nt))
-zg_traj = np.zeros((count, nt))
+alpha_traj   = np.zeros((count, nt))  # angle of attack
+gamma_traj   = np.zeros((count, nt))  # roll angle
+L_traj       = np.zeros((count, nt))  # lift force
+D_traj       = np.zeros((count, nt))  # drag force
+V_traj       = np.zeros((count, nt))  # speed trajectory
+xg_traj      = np.zeros((count, nt))  # East position
+yg_traj      = np.zeros((count, nt))  # North position
+zg_traj      = np.zeros((count, nt))  # Up position
+# Flight-path angles from dynamics
+theta_fp_traj = np.zeros((count, nt))  # flight-path angle θ(t)
+psi_fp_traj   = np.zeros((count, nt))  # heading angle ψ(t)
 
-# initial state position
-xg0 = 0.0    # East initial position [m]
-yg0 = 0.0    # North initial position [m]
-zg0 = 1000.0 # Up initial position [m] (1 km altitude)
+# initial state for integration (positions included)
+xg0 = 0.0; yg0 = 0.0; zg0 = 1000.0  # starting at 1 km altitude
 
 # === 3. Loop over each foil ===
 for i in range(count):
-    # Attitude evolution
+    # 3.1 Attitude evolution
     th_s, ps_s = compute_fullburn_attitude(
         theta_s0[i], psi_s0[i],
         omega_theta_s[i], omega_psi_s[i],
@@ -74,20 +78,108 @@ for i in range(count):
     theta_s_traj[i] = th_s
     psi_s_traj[i]   = ps_s
 
-    # Integrate full dynamics (V, θ, ψ, xg, yg, zg)
+    # 3.2 Compute alpha and gamma
+    alpha_traj[i], gamma_traj[i] = compute_alpha_gamma(
+        theta0, psi0,
+        th_s, ps_s
+    )
+
+    # 3.3 Compute lift and drag
+    V_arr = np.full(nt, V0[i])
+    L_traj[i], D_traj[i] = compute_lift_drag(
+        V_arr, alpha_traj[i], S=0.02,
+        table_idx=[table_idx[i]], a_L=1.0, a_D=1.0
+    )
+
+    # 3.4 Integrate full dynamics and extract trajectories
     initial_state = np.array([V0[i], theta0, psi0, xg0, yg0, zg0])
     params = (
         0.01, 9.81, 0.02,        # m, g, S
-        table_idx[i],             # coefficient table index
+        table_idx[i],             # table index
         theta_s0[i], psi_s0[i],   # initial attitudes
         omega_theta_s[i], omega_psi_s[i]  # rotation rates
     )
     state = integrate_rk4(initial_state, params, t_vec)
-    xg_traj[i] = state[3]
-    yg_traj[i] = state[4]
-    zg_traj[i] = state[5]
+    V_traj[i]      = state[0]   # speed over time
+    theta_fp_traj[i] = state[1] # flight-path angle
+    psi_fp_traj[i]   = state[2] # heading angle
+    xg_traj[i]     = state[3]   # East position
+    yg_traj[i]     = state[4]   # North position
+    zg_traj[i]     = state[5]   # Up position
 
-# === 4. Plot attitude θ_s and ψ_s ===
+# === 4. Plot results: α, γ, L, D ===: α, γ, L, D ===
+plot_specs = [
+    (alpha_traj, 'α [rad]',    'Angle of Attack α(t)'),
+    (gamma_traj, 'γ [rad]',    'Roll Angle γ(t)'),
+    (L_traj,     'L [N]',      'Lift Force L(t)'),
+    (D_traj,     'D [N]',      'Drag Force D(t)')
+]
+for data, ylabel, title in plot_specs:
+    plt.figure()
+    for i in range(count):
+        plt.plot(t_vec, data[i], label=f'Foil {i+1}')
+    plt.xlabel('Time [s]')
+    plt.ylabel(ylabel)
+    plt.title(title)
+    plt.legend(loc='upper right', ncol=2, fontsize='small')
+    plt.grid(True)
+    plt.show()
+
+# === 5. Plot speed and velocity components vs time ===
+# Compute components based on constant flight-path angles
+vel_east  = np.zeros_like(V_traj)
+vel_north = np.zeros_like(V_traj)
+vel_up    = np.zeros_like(V_traj)
+for i in range(count):
+    vel_east[i]  = V_traj[i] * np.cos(theta_fp_traj[i]) * np.cos(psi_fp_traj[i])
+    vel_north[i] = V_traj[i] * np.sin(theta_fp_traj[i])
+    vel_up[i]    = -V_traj[i] * np.cos(theta_fp_traj[i]) * np.sin(psi_fp_traj[i])
+
+# Plot East component
+plt.figure()
+for i in range(count):
+    plt.plot(t_vec, vel_east[i], label=f'Foil {i+1}')
+plt.xlabel('Time [s]')
+plt.ylabel('Velocity East [m/s]')
+plt.title('Velocity East Component vs Time')
+plt.legend(loc='upper right', ncol=2, fontsize='small')
+plt.grid(True)
+plt.show()
+
+# Plot North component
+plt.figure()
+for i in range(count):
+    plt.plot(t_vec, vel_north[i], label=f'Foil {i+1}')
+plt.xlabel('Time [s]')
+plt.ylabel('Velocity North [m/s]')
+plt.title('Velocity North Component vs Time')
+plt.legend(loc='upper right', ncol=2, fontsize='small')
+plt.grid(True)
+plt.show()
+
+# Plot Up component
+plt.figure()
+for i in range(count):
+    plt.plot(t_vec, vel_up[i], label=f'Foil {i+1}')
+plt.xlabel('Time [s]')
+plt.ylabel('Velocity Up [m/s]')
+plt.title('Velocity Up Component vs Time')
+plt.legend(loc='upper right', ncol=2, fontsize='small')
+plt.grid(True)
+plt.show()
+
+# === 6. Plot position components over time ===
+plt.figure()
+for i in range(count):
+    plt.plot(t_vec, V_traj[i], label=f'Foil {i+1}')
+plt.xlabel('Time [s]')
+plt.ylabel('Speed V [m/s]')
+plt.title('Speed V(t)')
+plt.legend(loc='upper right', ncol=2, fontsize='small')
+plt.grid(True)
+plt.show()
+
+# === 6. Plot attitude trajectories: pitch (θ_s), yaw (ψ_s), roll (γ) ===
 plt.figure()
 for i in range(count):
     plt.plot(t_vec, theta_s_traj[i], label=f'Foil {i+1}')
@@ -108,39 +200,18 @@ plt.legend(loc='upper right', ncol=2, fontsize='small')
 plt.grid(True)
 plt.show()
 
-# === 5. 3D Position plots every 0.5 s with fixed axes -100–300 m ===
-interval = 0.5  # plot every 0.5 seconds
-step = int(interval / dt)
-indices = np.arange(0, nt, step)
-for idx in indices:
-    fig = plt.figure()
-    ax = fig.add_subplot(111, projection='3d')
-    t_current = t_vec[idx]
-    # scatter foil positions
-    ax.scatter(
-        xg_traj[:, idx],  # East
-        yg_traj[:, idx],  # North
-        zg_traj[:, idx],  # Up
-        c='blue', marker='o', s=30, label='Foils'
-    )
-    # moving reference marker along North at base speed
-    tri_x = 0.0
-    tri_y = base_speed * t_current
-    tri_z = 1000.0  # reference at initial altitude
-    ax.scatter(tri_x, tri_y, tri_z, c='red', marker='^', s=60, label='Reference')
-    ax.set_xlabel('East [m]')
-    ax.set_ylabel('North [m]')
-    ax.set_zlabel('Up [m]')
-    ax.set_title(f'Foil Positions at t = {t_current:.1f} s')
-    # fixed axes limits -100–300 meters
-    ax.set_xlim(-100, 300)
-    ax.set_ylim(-100, 300)
-    ax.set_zlim(800, 1300)
-    ax.legend()
-    plt.show()
+plt.figure()
+for i in range(count):
+    plt.plot(t_vec, gamma_traj[i], label=f'Foil {i+1}')
+plt.xlabel('Time [s]')
+plt.ylabel('Roll Angle γ [rad]')
+plt.title('Roll Angle γ(t)')
+plt.legend(loc='upper right', ncol=2, fontsize='small')
+plt.grid(True)
+plt.show()
 
 # === 6. Plot position components over time ===
-# East (xg)
+# East position
 plt.figure()
 for i in range(count):
     plt.plot(t_vec, xg_traj[i], label=f'Foil {i+1}')
@@ -149,9 +220,8 @@ plt.ylabel('East Position [m]')
 plt.title('East Position vs Time')
 plt.legend(loc='upper right', ncol=2, fontsize='small')
 plt.grid(True)
-plt.show()
 
-# North (yg)
+# North position
 plt.figure()
 for i in range(count):
     plt.plot(t_vec, yg_traj[i], label=f'Foil {i+1}')
@@ -160,9 +230,8 @@ plt.ylabel('North Position [m]')
 plt.title('North Position vs Time')
 plt.legend(loc='upper right', ncol=2, fontsize='small')
 plt.grid(True)
-plt.show()
 
-# Up (zg)
+# Up position
 plt.figure()
 for i in range(count):
     plt.plot(t_vec, zg_traj[i], label=f'Foil {i+1}')
@@ -171,6 +240,7 @@ plt.ylabel('Up Position [m]')
 plt.title('Up Position vs Time')
 plt.legend(loc='upper right', ncol=2, fontsize='small')
 plt.grid(True)
+
 plt.show()
 
 if __name__ == '__main__':
