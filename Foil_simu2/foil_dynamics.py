@@ -75,10 +75,13 @@ def derivatives(state, t, params):
     dtheta_dt = (L * np.cos(gamma) - m_ * g_ * np.cos(theta)) / (m_ * V)
     dpsi_dt   = (-L * np.sin(gamma)) / (m_ * V * np.cos(theta))
 
-    # Equations (14)
+    # 修正后的 ENU 映射
+    # dx_g/dt = V · cosθ · cosψ       （East）
+    # dy_g/dt = V · cosθ · sinψ       （North）
+    # dz_g/dt = V · sinθ             （Up）
     dxg_dt = V * np.cos(theta) * np.cos(psi)
-    dyg_dt = V * np.sin(theta)
-    dzg_dt = -V * np.cos(theta) * np.sin(psi)
+    dyg_dt = V * np.cos(theta) * np.sin(psi)
+    dzg_dt = V * np.sin(theta)
 
     return np.array([dV_dt, dtheta_dt, dpsi_dt, dxg_dt, dyg_dt, dzg_dt])
 

@@ -45,9 +45,10 @@ table_idx     = choose_tables(count)
 
 direction = (0.0, 1.0, 0.0)  # due north in ENU
 # Compute constant flight-path angles from direction
+# Correct definition: psi0 = arctan2(dy, dx), theta0 = arctan2(dz, sqrt(dx^2 + dy^2))
 dx, dy, dz = direction
-psi0   = np.arctan2(dx, dy)
-theta0 = np.arctan2(dz, np.hypot(dx, dy))
+psi0   = np.arctan2(dy, dx)                     # heading: 0 = east, +pi/2 = north
+theta0 = np.arctan2(dz, np.hypot(dx, dy))        # flight-path elevation angle
 
 # === 2. Preallocate trajectories ===
 theta_s_traj = np.zeros((count, nt))  # pitch
@@ -131,9 +132,9 @@ vel_east  = np.zeros_like(V_traj)
 vel_north = np.zeros_like(V_traj)
 vel_up    = np.zeros_like(V_traj)
 for i in range(count):
-    vel_east[i]  = V_traj[i] * np.cos(theta_fp_traj[i]) * np.cos(psi_fp_traj[i])
-    vel_north[i] = V_traj[i] * np.sin(theta_fp_traj[i])
-    vel_up[i]    = -V_traj[i] * np.cos(theta_fp_traj[i]) * np.sin(psi_fp_traj[i])
+    vel_east[i] = V_traj[i] * np.cos(theta_fp_traj[i]) * np.cos(psi_fp_traj[i])
+    vel_north[i] = V_traj[i] * np.cos(theta_fp_traj[i]) * np.sin(psi_fp_traj[i])
+    vel_up[i] = V_traj[i] * np.sin(theta_fp_traj[i])
 
 # Plot East component
 plt.figure()
@@ -144,7 +145,6 @@ plt.ylabel('Velocity East [m/s]')
 plt.title('Velocity East Component vs Time')
 plt.legend(loc='upper right', ncol=2, fontsize='small')
 plt.grid(True)
-plt.show()
 
 # Plot North component
 plt.figure()
@@ -155,7 +155,6 @@ plt.ylabel('Velocity North [m/s]')
 plt.title('Velocity North Component vs Time')
 plt.legend(loc='upper right', ncol=2, fontsize='small')
 plt.grid(True)
-plt.show()
 
 # Plot Up component
 plt.figure()
