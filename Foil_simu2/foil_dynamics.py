@@ -4,7 +4,7 @@ foil_dynamics.py
 
 Coupled integration of foil flight dynamics and attitude:
 State vector X = [V, θ_fp, ψ_fp, θ_s, ψ_s, x_g, y_g, z_g]
-# x_g: East  component, y_g: Up component, z_g: North component
+# x_g: East component, y_g: Up component, z_g: South component
 
 Equations:
   m dV/dt = -D - m g sin(θ_fp)
@@ -64,13 +64,13 @@ def derivatives(state, t, params):
     dtheta_fp_dt = (L * np.cos(gamma) - m_ * g_ * np.cos(theta_fp)) / (m_ * V)
     dpsi_fp_dt   = (-L * np.sin(gamma)) / (m_ * V * np.cos(theta_fp))
 
-    # 论文原始公式 (14) 映射到 (East, Up, North):
+    # 论文原始公式 (14) 映射到 (East, Up, South):
 # dx_g/dt = V cos(θ_fp) cos(ψ_fp)
 # dy_g/dt = V sin(θ_fp)
 # dz_g/dt = -V cos(θ_fp) sin(ψ_fp)
     dxg_dt = V * np.cos(theta_fp) * np.cos(psi_fp)    # x_g: East
     dyg_dt = V * np.sin(theta_fp)                    # y_g: Up
-    dzg_dt = -V * np.cos(theta_fp) * np.sin(psi_fp)  # z_g: North
+    dzg_dt = -V * np.cos(theta_fp) * np.sin(psi_fp)  # z_g: South (negative North)
 
     return np.array([
         dV_dt,
@@ -150,37 +150,47 @@ if __name__ == "__main__":
     # Time vector
     t_vec = np.linspace(0.0, 0.5, 101)
 
-    # Integrate
+    # Integrate dynamics
     res = integrate_rk4(initial_state, params, t_vec)
+    # Unpack trajectories
     V_traj, theta_fp_traj, psi_fp_traj, \
     theta_s_traj, psi_s_traj, \
     xg_traj, yg_traj, zg_traj = res
 
-        # Plot results
-    plt.figure(); plt.plot(t_vec, V_traj); plt.title('Speed V'); plt.grid(True)
-    plt.figure(); plt.plot(t_vec, theta_fp_traj); plt.title('Flight-path angle θ_fp'); plt.grid(True)
-    plt.figure(); plt.plot(t_vec, psi_fp_traj); plt.title('Heading ψ_fp'); plt.grid(True)
-    plt.figure(); plt.plot(t_vec, theta_s_traj); plt.title('Pitch θ_s'); plt.grid(True)
-    plt.figure(); plt.plot(t_vec, psi_s_traj); plt.title('Yaw ψ_s'); plt.grid(True)
-    # Position in XYZ coordinate system
+    # Compute angle of attack α over time
+    alpha_traj, _ = compute_alpha_gamma(
+        theta_fp_traj, psi_fp_traj,
+        theta_s_traj, psi_s_traj
+    )
+
+        # Plot α(t)
     plt.figure()
-    plt.plot(t_vec, xg_traj, label='X')
-    plt.plot(t_vec, yg_traj, label='Y')
-    plt.plot(t_vec, zg_traj, label='Z')
+    plt.plot(t_vec, alpha_traj, label='α (angle of attack)')
+    plt.xlabel('Time [s]')
+    plt.ylabel('Angle of Attack α [rad]')
+    plt.title('Angle of Attack vs Time')
+    plt.grid(True)
+    plt.legend()
+
+    # Plot Position in XYZ coordinate system
+    plt.figure()
+    plt.plot(t_vec, xg_traj, label='X (East)')
+    plt.plot(t_vec, yg_traj, label='Y (Up)')
+    plt.plot(t_vec, zg_traj, label='Z (South)')
     plt.xlabel('Time [s]')
     plt.ylabel('Position [m]')
-    plt.title('Position XYZ')
+    plt.title('Position in XYZ Coordinate System')
     plt.legend()
     plt.grid(True)
 
-    # === Velocity components in XYZ ===
+    # Plot Velocity components in XYZ
     vel_x = V_traj * np.cos(theta_fp_traj) * np.cos(psi_fp_traj)
     vel_y = V_traj * np.sin(theta_fp_traj)
     vel_z = -V_traj * np.cos(theta_fp_traj) * np.sin(psi_fp_traj)
     plt.figure()
     plt.plot(t_vec, vel_x, label='Vx (East)')
     plt.plot(t_vec, vel_y, label='Vy (Up)')
-    plt.plot(t_vec, vel_z, label='Vz (North)')
+    plt.plot(t_vec, vel_z, label='Vz (South)')
     plt.xlabel('Time [s]')
     plt.ylabel('Velocity [m/s]')
     plt.title('Velocity Components in XYZ')
