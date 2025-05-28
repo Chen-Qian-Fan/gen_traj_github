@@ -21,12 +21,14 @@ Uses RK4 for integration.
 
 import numpy as np
 from init_foil_attitudes import compute_alpha_gamma
+from init_foil_attitudes import generate_foil_initial_conditions
 from foil_aero_forces import compute_lift_drag
+import matplotlib.pyplot as plt
 
 # Physical constants
 m = 0.00065   # foil mass [kg]
 g = 9.81   # gravitational acceleration [m/s^2]
-S = 0.002  # projected foil area [m^2]
+S = 0.0005  # projected foil area [m^2]
 
 
 def derivatives(state, t, params):
@@ -111,8 +113,6 @@ def integrate_rk4(initial_state, params, t_vec):
 
 
 if __name__ == "__main__":
-    import matplotlib.pyplot as plt
-    from init_foil_attitudes import generate_foil_initial_conditions
 
     # Example for one foil
     cond = generate_foil_initial_conditions(count=1)
