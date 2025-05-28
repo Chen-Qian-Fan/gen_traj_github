@@ -67,9 +67,6 @@ def derivatives(state, t, params):
     dpsi_fp_dt   = (-L * np.sin(gamma)) / (m_ * V * np.cos(theta_fp))
 
     # 论文原始公式 (14) 映射到 (East, Up, South):
-# dx_g/dt = V cos(θ_fp) cos(ψ_fp)
-# dy_g/dt = V sin(θ_fp)
-# dz_g/dt = -V cos(θ_fp) sin(ψ_fp)
     dxg_dt = V * np.cos(theta_fp) * np.cos(psi_fp)    # x_g: East
     dyg_dt = V * np.sin(theta_fp)                    # y_g: Up
     dzg_dt = -V * np.cos(theta_fp) * np.sin(psi_fp)  # z_g: South (negative North)
