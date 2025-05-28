@@ -23,35 +23,16 @@ import matplotlib.pyplot as plt
 
 # === coefficient tables (angles in radians) ===
 ALPHA_TABLES = [
-    np.deg2rad(np.array([0, 10, 20, 30, 40, 45, 50, 60, 70, 80, 90])),
-    np.deg2rad(np.array([0, 10, 20, 30, 40, 45, 50, 60, 70, 80, 90]))
+    np.deg2rad(np.array([-90, -80, -70, -60, -50, -45, -40, -30, -20, -10, 0, 10, 20, 30, 40, 45, 50, 60, 70, 80, 90]))
 ]
 
 CL_TABLES = [
-    np.array([ 0.0,  0.4,  0.8, 1.0, 1.0, 0.9, 0.9, 0.7, 0.5, 0.3, 0.0]),
-    np.array([ 0.0,  0.4,  0.8, 1.0, 1.0, 0.9, 0.9, 0.7, 0.5, 0.3, 0.0]),
+    np.array([ 0, -0.3, -0.5, -0.7, -0.9, -0.9, -1.0, -1.0, -0.8, -0.4, 0.0,  0.4,  0.8, 1.0, 1.0, 0.9, 0.9, 0.7, 0.5, 0.3, 0.0]),
 ]
 
 CD_TABLES = [
-    np.array([ 0.0,  0.0,  0.3, 0.6, 0.8, 0.9, 1.0, 1.3, 1.5, 1.7, 1.9]),
-    np.array([ 0.0,  0.0,  0.3, 0.6, 0.8, 0.9, 1.0, 1.3, 1.5, 1.7, 1.9]),
+    np.array([ 1.9, 1.7, 1.5, 1.3, 1.0, 0.9, 0.8, 0.6, 0.3, 0.0, 0.0,  0.0,  0.3, 0.6, 0.8, 0.9, 1.0, 1.3, 1.5, 1.7, 1.9]),
 ]
-
-def choose_tables(count):
-    """
-    Randomly assign one of the two coefficient tables to each foil.
-
-    Parameters
-    ----------
-    count : int
-        Number of foils.
-
-    Returns
-    -------
-    table_idx : ndarray of shape (count,)
-        Each entry is 0 or 1, indicating which table to use per foil.
-    """
-    return np.random.randint(0, 2, size=count)
 
 def compute_coefficients(alpha, table_idx, a_L=1.0, a_D=1.0):
     """
@@ -89,7 +70,7 @@ def compute_lift_drag(V, alpha, S, table_idx,
     V     = np.atleast_2d(np.array(V, dtype=float))      # ← 新增
     alpha = np.atleast_2d(np.array(alpha, dtype=float))  # ← 新增
 
-    table_idx = np.array(table_idx, dtype=int)
+    table_idx = np.zeros(alpha.shape[0], dtype=int)
 
     # now V.shape == alpha.shape == (count, nt)
     CLp, CDp = compute_coefficients(alpha, table_idx, a_L, a_D)
@@ -109,9 +90,8 @@ if __name__ == "__main__":
     alpha = np.tile(np.linspace(0, np.pi/2, nt), (count, 1))
     V     = np.tile(np.linspace(25, 35, nt), (count, 1))
 
-    # choose tables for each foil
-    idx = choose_tables(count)
 
+    table_idx = np.zeros(alpha.shape[0], dtype=int)
     # compute lift & drag
     L, D = compute_lift_drag(V, alpha, S=0.02, table_idx=idx)
 

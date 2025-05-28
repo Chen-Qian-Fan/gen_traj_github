@@ -19,12 +19,12 @@ from init_foil_attitudes import (
     compute_fullburn_attitude,
     compute_alpha_gamma
 )
-from foil_aero_forces import choose_tables, compute_lift_drag
+from foil_aero_forces import compute_lift_drag
 from foil_dynamics import integrate_rk4
 
 # === Simulation parameters ===
-count = 5
-t_max = 0.5    # total simulation time [s]
+count = 2
+t_max = 6    # total simulation time [s]
 dt    = 0.01   # time step [s]
 t_vec = np.arange(0.0, t_max + dt, dt)
 nt    = t_vec.size
@@ -41,7 +41,7 @@ omega_theta_s = cond['omega_theta_s']
 omega_psi_s   = cond['omega_psi_s']
 V_random      = cond['V']            # random speed component
 V0            = base_speed + V_random  # total initial speed per foil
-table_idx     = choose_tables(count)
+table_idx     = np.zeros(count, dtype=int)  # 一律使用表 0
 
 direction = (0.0, 1.0, 0.0)  # due north in ENU
 # Compute constant flight-path angles from direction
@@ -124,7 +124,7 @@ for data, ylabel, title in plot_specs:
     plt.title(title)
     plt.legend(loc='upper right', ncol=2, fontsize='small')
     plt.grid(True)
-    plt.show()
+plt.show()
 
 # === 5. Plot speed and velocity components vs time ===
 # Compute components based on constant flight-path angles

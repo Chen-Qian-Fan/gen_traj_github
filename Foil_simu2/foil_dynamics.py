@@ -25,7 +25,7 @@ Runs a single-foil example and plots V(t), θ(t), ψ(t), and x_g/y_g/z_g traject
 import numpy as np
 import matplotlib.pyplot as plt
 from init_foil_attitudes import generate_foil_initial_conditions, compute_fullburn_attitude, compute_alpha_gamma
-from foil_aero_forces import compute_lift_drag, choose_tables
+from foil_aero_forces import compute_lift_drag
 
 # ---- Constants ----
 m = 0.01    # foil mass [kg]
