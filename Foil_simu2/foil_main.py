@@ -3,8 +3,9 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
-from init_foil_attitudes import generate_foil_initial_conditions
+from init_foil_attitudes import generate_foil_initial_conditions, compute_alpha_gamma
 from foil_dynamics import integrate_rk4, m, g, S
+from foil_aero_forces import compute_lift_drag
 
 # ----------------------------
 # 可修改参数
@@ -43,6 +44,8 @@ omega_psi_s_arr   = cond['omega_psi_s']
 coords = np.zeros((n, nt, 3))   # 每个箔片的 [x, y, z]
 vels   = np.zeros((n, nt, 3))   # 每个箔片的 [Vx, Vy, Vz]
 angles = np.zeros((n, nt, 3))   # [V, θ_fp, ψ_fp]
+agams  = np.zeros((n, nt, 2))   # [α, γ]
+LD     = np.zeros((n, nt, 2))   # [L, D]
 
 # ----------------------------
 # 循环仿真
@@ -92,9 +95,27 @@ for i in range(n):
     V_traj     = sol[0, :]
     theta_traj = sol[1, :]
     psi_traj   = sol[2, :]
+    theta_s_tr = sol[3, :]
+    psi_s_tr   = sol[4, :]
     vels[i, :, 0] = V_traj * np.cos(theta_traj) * np.cos(psi_traj)
     vels[i, :, 1] = V_traj * np.sin(theta_traj)
     vels[i, :, 2] = -V_traj * np.cos(theta_traj) * np.sin(psi_traj)
+
+    # 计算迎角 α 和滚转角 γ
+    alpha_traj, gamma_traj = compute_alpha_gamma(theta_traj, psi_traj, theta_s_tr, psi_s_tr)  # :contentReference[oaicite:0]{index=0}
+    agams[i, :, 0] = alpha_traj
+    agams[i, :, 1] = gamma_traj
+
+    # 计算升力 L 和阻力 D
+    # compute_lift_drag 接受二维输入，返回 shape=(1, nt)
+    L_arr, D_arr = compute_lift_drag(
+        V_traj[np.newaxis, :],
+        alpha_traj[np.newaxis, :],
+        S, [table_idx],
+        a_L=1.0, a_D=1.0, rho=1.205
+    )  # :contentReference[oaicite:1]{index=1}
+    LD[i, :, 0] = L_arr[0]
+    LD[i, :, 1] = D_arr[0]
 
 # ----------------------------
 # 可视化：位置
@@ -141,5 +162,50 @@ for ax, dim, lbl in zip(axs, range(3), angle_labels):
 axs[-1].set_xlabel('Time [s]')
 axs[0].set_title('Foil Speed and Angles vs. Time')
 axs[0].legend(loc='upper right')
+plt.tight_layout()
+plt.show()
+
+
+# ----------------------------
+# 可视化：迎角 α 和滚转角 γ
+# ----------------------------
+fig, axs = plt.subplots(2, 1, sharex=True, figsize=(8, 5))
+ax = axs[0]
+for i in range(n):
+    ax.plot(t_vec, agams[i, :, 0], label=f'Foil {i+1}')
+ax.set_ylabel('α (rad)')
+ax.set_title('Angle of Attack α vs. Time')
+ax.grid(True)
+ax.legend(loc='upper right')
+
+ax = axs[1]
+for i in range(n):
+    ax.plot(t_vec, agams[i, :, 1], label=f'Foil {i+1}')
+ax.set_ylabel('γ (rad)')
+ax.set_xlabel('Time [s]')
+ax.set_title('Roll Angle γ vs. Time')
+ax.grid(True)
+plt.tight_layout()
+plt.show()
+
+# ----------------------------
+# 可视化：升力 L 和阻力 D
+# ----------------------------
+fig, axs = plt.subplots(2, 1, sharex=True, figsize=(8, 5))
+ax = axs[0]
+for i in range(n):
+    ax.plot(t_vec, LD[i, :, 0], label=f'Foil {i+1}')
+ax.set_ylabel('L (N)')
+ax.set_title('Lift L vs. Time')
+ax.grid(True)
+ax.legend(loc='upper right')
+
+ax = axs[1]
+for i in range(n):
+    ax.plot(t_vec, LD[i, :, 1], label=f'Foil {i+1}')
+ax.set_ylabel('D (N)')
+ax.set_xlabel('Time [s]')
+ax.set_title('Drag D vs. Time')
+ax.grid(True)
 plt.tight_layout()
 plt.show()
