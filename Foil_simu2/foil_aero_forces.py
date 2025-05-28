@@ -80,39 +80,3 @@ def compute_lift_drag(V, alpha, S, table_idx,
     D = CDp * factor
 
     return L, D
-
-# Example usage with visualization
-if __name__ == "__main__":
-    count, nt = 5, 100
-    t = np.linspace(0, 0.5, nt)
-
-    # dummy alpha and V arrays
-    alpha = np.tile(np.linspace(0, np.pi/2, nt), (count, 1))
-    V     = np.tile(np.linspace(25, 35, nt), (count, 1))
-
-
-    table_idx = np.zeros(alpha.shape[0], dtype=int)
-    # compute lift & drag
-    L, D = compute_lift_drag(V, alpha, S=0.02, table_idx=idx)
-
-    # plot Lift
-    plt.figure()
-    for i in range(count):
-        plt.plot(t, L[i], label=f'Foil {i+1}')
-    plt.xlabel('Time [s]')
-    plt.ylabel('Lift L [N]')
-    plt.title('Lift vs Time for Each Foil')
-    plt.legend(loc='best', fontsize='small')
-    plt.grid(True)
-
-    # plot Drag
-    plt.figure()
-    for i in range(count):
-        plt.plot(t, D[i], label=f'Foil {i+1}')
-    plt.xlabel('Time [s]')
-    plt.ylabel('Drag D [N]')
-    plt.title('Drag vs Time for Each Foil')
-    plt.legend(loc='best', fontsize='small')
-    plt.grid(True)
-
-    plt.show()
