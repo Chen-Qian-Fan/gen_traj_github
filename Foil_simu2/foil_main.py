@@ -6,18 +6,22 @@ import matplotlib.pyplot as plt
 from init_foil_attitudes import generate_foil_initial_conditions, compute_alpha_gamma
 from foil_dynamics import integrate_rk4, m, g, S
 from foil_aero_forces import compute_lift_drag
+from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
 
 # ----------------------------
 # 可修改参数
 # ----------------------------
-n = 5                   # 箔片数量
-T_total = 5.0           # 总仿真时长 [s]
+n = 50                   # 箔片数量
+T_total = 3.0           # 总仿真时长 [s]
 dt = 0.01               # 时间步长 [s]
-init_pos = np.array([0.0, 1000.0, 0.0])    # 初始三维位置 (East, Up, South)
+init_pos_enu = np.array([0.0, 0, 1000.0])    # 初始三维位置 [East, North, Up]
+# init_pos_enu = [E, N, U]
+init_pos = init_pos_enu[[0,2,1]] * np.array([1, 1, -1])
+#init_pos = np.array([0.0, 1000.0, 0.0])    # 初始三维位置 (East, Up, South)
 base_vel = np.array([0.0, 100.0, 0.0])   # 基流速度向量 [East, North, Up]
 
 # 喷射速度方向（单位向量），所有箔片一致
-inj_dir = np.array([0.0, 1.0, 0.0])     # e.g. 沿 Up 方向
+inj_dir = np.array([1.0, 0.0, 0.0])     # [East, North, Up]
 
 table_idx = 0          # 气动力插值表索引
 
@@ -42,6 +46,7 @@ omega_psi_s_arr   = cond['omega_psi_s']
 # 存储位置与速度
 # ----------------------------
 coords = np.zeros((n, nt, 3))   # 每个箔片的 [x, y, z]
+coords_enu = np.zeros((n, nt, 3))   # 每个箔片的 [x, y, z]
 vels   = np.zeros((n, nt, 3))   # 每个箔片的 [Vx, Vy, Vz]
 angles = np.zeros((n, nt, 3))   # [V, θ_fp, ψ_fp]
 agams  = np.zeros((n, nt, 2))   # [α, γ]
@@ -87,6 +92,8 @@ for i in range(n):
     coords[i, :, 0] = sol[5, :]  # x (East)
     coords[i, :, 1] = sol[6, :]  # y (Up)
     coords[i, :, 2] = sol[7, :]  # z (South)
+    # 假设 coords 保存了 (E, U, S)，shape=(n, nt, 3)
+    coords_enu = coords[..., [0, 2, 1]] * np.array([1, -1, 1])
     # 存储 V, θ_fp, ψ_fp
     angles[i, :, 0] = sol[0, :]
     angles[i, :, 1] = sol[1, :]
@@ -132,7 +139,7 @@ axs[0].set_title('Foil Positions vs. Time')
 axs[0].legend(loc='upper right')
 plt.tight_layout()
 plt.show()
-
+'''
 # ----------------------------
 # 可视化：速度
 # ----------------------------
@@ -209,3 +216,39 @@ ax.set_title('Drag D vs. Time')
 ax.grid(True)
 plt.tight_layout()
 plt.show()
+'''
+#画三维图
+# 1) 预计算坐标轴范围（加一点余量）
+margin = 5.0
+min_vals = coords_enu.min(axis=(0, 1)) - margin
+max_vals = coords_enu.max(axis=(0, 1)) + margin
+
+# 2) 按 0.1 s 取帧
+for t in np.arange(0, T_total + 1e-6, 0.1):
+    idx = int(round(t / dt))
+    fig = plt.figure(figsize=(6, 6))
+    ax = fig.add_subplot(111, projection='3d')
+
+    # 固定轴范围
+    ax.set_xlim(min_vals[0], max_vals[0])
+    ax.set_ylim(min_vals[1], max_vals[1])
+    ax.set_zlim(min_vals[2], max_vals[2])
+
+    # 画箔片位置
+    xs = coords_enu[:, idx, 0]
+    ys = coords_enu[:, idx, 1]
+    zs = coords_enu[:, idx, 2]
+    ax.scatter(xs, ys, zs, c='b', s=20, label='Foils')
+
+    # 计算并画注入点
+    inj_pt = init_pos_enu + base_vel * t
+    ax.scatter(inj_pt[0], inj_pt[1], inj_pt[2],
+               c='r', marker='^', s=100, label='Injection Point')
+
+    ax.set_xlabel('E (m)')
+    ax.set_ylabel('N (m)')
+    ax.set_zlabel('U (m)')
+    ax.set_title(f'Time = {t:.1f} s')
+    ax.legend(loc='upper left')
+    plt.tight_layout()
+    plt.show()
