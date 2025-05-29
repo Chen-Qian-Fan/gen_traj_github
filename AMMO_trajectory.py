@@ -103,6 +103,9 @@ def main():
         # 3. 仿真
         times, poses = simulate_one_decoy(t_launch, r0, v0)
         for t, (Ex, Nx, Ux) in zip(times, poses):
+            # 只保留发射后 6 秒内的数据
+            if t - t_launch > 6.0:
+                break
             records.append((idx, t, Ex, Nx, Ux))
 
     # 4. 输出 TXT 文件

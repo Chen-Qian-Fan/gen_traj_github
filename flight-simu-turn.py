@@ -9,7 +9,7 @@ if __name__ == "__main__":
     turn_segment = generate_level_turn_segment(ny_max=3.0, duration=1500, transition=100)    #最大过载的转弯航迹
     pitch_segment = generate_pitch_up_segment(ny_max=3.0, duration=500, transition=100)      #最大过载的拉升航迹
     dive_down = generate_dive_segment(ny_min=-1, duration=500, transition=100)             #最大过载俯冲航迹
-    straight = np.tile([[0.0, 1.0, 0.0]], (1300, 1))  # 匀速直飞段
+    straight = np.tile([[0.0, 1.0, 0.0]], (3000, 1))  # 匀速直飞段
     #trajectory = np.vstack([straight, dive_down, straight])  # 总轨迹拼接 俯冲
     trajectory = np.vstack([straight, straight, straight])  # 总轨迹拼接 转弯
     #trajectory = np.vstack([straight, pitch_segment, straight])  # 总轨迹拼接 抬头

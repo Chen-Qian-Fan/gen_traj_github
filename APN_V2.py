@@ -61,48 +61,71 @@ def compute_attitude(velocities):
     horizontal_speed = np.linalg.norm(velocities[:,:2], axis=1)
     pitches  = np.degrees(np.arctan2(velocities[:,2], horizontal_speed))
     return headings, pitches
-def apn_guidance(times, B_pos, B_vel, A0, vA0, N=3.0, intercept_threshold=10.0):
-    num = times.shape[0]
-    A_pos = np.zeros((num,3))
-    A_vel = np.zeros((num,3))
-    A_pos[0], A_vel[0] = A0, vA0
-    speed = np.linalg.norm(vA0)
-    LOS_prev = (B_pos[0] - A0); LOS_prev /= np.linalg.norm(LOS_prev)
+def apn_guidance(times, B_pos, B_vel, A0, vA0,
+                 N=3.0, intercept_threshold=10.0, launch_time=0.0):
+    # 1. 找到发射时刻对应的索引
+    start_idx = np.searchsorted(times, launch_time, side='left')
+    if start_idx >= len(times):
+        raise ValueError("launch_time 超出轨迹范围")
+
+    # 2. 截断 arrays，从发射时刻开始
+    t_sim   = times[start_idx:]
+    B_pos   = B_pos[start_idx:]
+    B_vel   = B_vel[start_idx:]
+
+    # 3. 为 A_pos/A_vel 分配和 B_pos 同样的形状
+    A_pos = np.zeros_like(B_pos)  # 现在是 (K,3)
+    A_vel = np.zeros_like(B_vel)
+
+    # 4. 在索引 0 处设置初始状态
+    A_pos[0] = A0
+    A_vel[0] = vA0
+    speed    = np.linalg.norm(vA0)
+
+    # 初始 LOS
+    LOS_prev = (B_pos[0] - A0)
+    LOS_prev /= np.linalg.norm(LOS_prev)
+
     intercept_idx = None
 
-    for i in range(1, num):
-        dt_i = times[i] - times[i-1]   # 动态步长
+    # 5. 从 i=1 到末尾迭代
+    for i in range(1, len(t_sim)):
+        dt = t_sim[i] - t_sim[i-1]
 
-        # 1) 当前 LOS
+        # LOS 单位向量
         r_rel = B_pos[i-1] - A_pos[i-1]
-        LOS    = r_rel / np.linalg.norm(r_rel)
+        LOS   = r_rel / np.linalg.norm(r_rel)
 
-        # 2) 闭合速度
+        # 闭合速度
         v_rel = B_vel[i-1] - A_vel[i-1]
         Vc    = np.dot(v_rel, LOS)
 
-        # 3) LOS 旋转率
-        lambda_dot = (LOS_prev - LOS) / dt_i
+        # LOS 旋转率
+        lambda_dot = (LOS_prev - LOS) / dt
 
-        # 4) 指令加速度
+        # 导航加速度
         a_cmd = N * Vc * lambda_dot
 
-        # 5) 更新速度（保持模长不变）
-        v_new = A_vel[i-1] + a_cmd * dt_i
+        # 更新速度、位置
+        v_new = A_vel[i-1] + a_cmd * dt
         v_new = v_new / np.linalg.norm(v_new) * speed
+        p_new = A_pos[i-1] + v_new * dt
 
-        # 6) 更新位置
-        p_new = A_pos[i-1] + v_new * dt_i
-
-        # 存储并判断拦截
         A_vel[i], A_pos[i], LOS_prev = v_new, p_new, LOS
-        dist = np.linalg.norm(B_pos[i] - p_new)
-        if dist < intercept_threshold:
+
+        # 拦截判断
+        if np.linalg.norm(B_pos[i] - p_new) < intercept_threshold:
             intercept_idx = i
-            A_pos = A_pos[:i+1]; A_vel = A_vel[:i+1]
             break
 
-    return A_pos, A_vel, intercept_idx
+    # 6. 截断到拦截点（如果有）
+    end = intercept_idx+1 if intercept_idx is not None else len(t_sim)
+    t_sim     = t_sim[:end]
+    A_pos_sim = A_pos[:end]
+    A_vel_sim = A_vel[:end]
+    B_pos_sim = B_pos[:end]
+
+    return t_sim, A_pos_sim, A_vel_sim, B_pos_sim, intercept_idx
 
 
 def write_AB_trajectory(file_path, times, A_pos, B_pos, intercept_idx=None):
@@ -130,6 +153,7 @@ if __name__ == "__main__":
     vA0    = np.array(cfg["vA0"])     # 导弹初始速度
     N      = float(cfg["N"])          # 导航常数
     thresh = float(cfg["thresh"])     # 拦截阈值（m）
+    launch_time = float(cfg["launch_time"])
 
     # 配置
     input_file   = "aircraft_full_trajectory.txt"
@@ -150,48 +174,44 @@ if __name__ == "__main__":
     B_vel, _ = compute_kinematics(B_pos, times)
 
     # 调用 APN 并获得拦点
-    A_pos, A_vel, idx_hit = apn_guidance(times, B_pos, B_vel, A0, vA0, N, thresh)
-
+    t_sim, A_pos, A_vel, B_pos_sim, idx_hit = apn_guidance(
+        times, B_pos, B_vel,
+        A0, vA0,
+        N=N,
+        intercept_threshold=thresh,
+        launch_time=launch_time
+    )
     # 生成时间数组（截断到拦点）
     times = np.arange(A_pos.shape[0]) * dt
 
-    # 写入文件，并打印拦截信息
-    write_AB_trajectory(output_file, times, A_pos, B_pos, intercept_idx=idx_hit)
-    if idx_hit is not None:
-        print(f"拦截发生在 t = {times[idx_hit]:.3f} s，"
-              f"位置 A = {A_pos[idx_hit]}, B = {B_pos[idx_hit]}")
-    else:
-        print("未在阈值内完成拦截，仿真至末尾。")
-
-    # Load the A-B trajectory data
-    data = np.loadtxt('AB_trajectory_with_distance.txt', skiprows=1)
-    t = data[:, 0]
-    Ax, Ay, Az = data[:, 1], data[:, 2], data[:, 3]
-    Bx, By, Bz = data[:, 4], data[:, 5], data[:, 6]
-    dist = data[:, 7]
-
     # 1. 3D Trajectory Plot for A and B
+    # 1. 计算距离
+    dist = np.linalg.norm(B_pos_sim - A_pos, axis=1)
+    # 2. 三维轨迹图
     fig1 = plt.figure()
     ax = fig1.add_subplot(111, projection='3d')
-    ax.plot(Ax, Ay, Az)
-    ax.plot(Bx, By, Bz)
-    ax.scatter(Ax[0], Ay[0], Az[0])
-    ax.scatter(Bx[0], By[0], Bz[0])
-    ax.set_xlabel('X (m)')
-    ax.set_ylabel('Y (m)')
-    ax.set_zlabel('Z (m)')
-    ax.set_title('3D Trajectories of Missile (A) and Aircraft (B)')
-    ax.legend(['A Trajectory', 'B Trajectory', 'A Start', 'B Start'])
+    ax.plot(A_pos[:, 0], A_pos[:, 1], A_pos[:, 2], label='Missile (A)')
+    ax.plot(B_pos_sim[:, 0], B_pos_sim[:, 1], B_pos_sim[:, 2], label='Aircraft (B)')
+    ax.scatter(A_pos[0, 0], A_pos[0, 1], A_pos[0, 2], marker='o', color='red', label='A Launch')
+    ax.scatter(B_pos_sim[0, 0], B_pos_sim[0, 1], B_pos_sim[0, 2], marker='^', color='blue', label='B at Launch')
+    ax.set_xlabel('East (m)')
+    ax.set_ylabel('North (m)')
+    ax.set_zlabel('Up (m)')
+    ax.legend()
+    ax.set_title('3D Trajectories of A and B')
 
-    # 2. Relative Distance vs Time Plot
+    # 3. 距离-时间曲线
     fig2 = plt.figure()
-    plt.plot(t, dist)
+    plt.plot(t_sim, dist, label='Distance A–B')
+    if idx_hit is not None:
+        plt.axvline(t_sim[idx_hit], color='r', linestyle='--', label='Intercept')
     plt.xlabel('Time (s)')
     plt.ylabel('Distance (m)')
-    plt.title('Relative Distance between A and B over Time')
+    plt.title('Relative Distance over Time')
+    plt.legend()
+    plt.grid(True)
 
     plt.show()
-
     # 2. 创建目录
     os.makedirs(out_dir, exist_ok=True)
     shutil.copy(input_file, os.path.join(out_dir, os.path.basename(input_file)))
@@ -201,8 +221,8 @@ if __name__ == "__main__":
     # —— 重新写入 AB 文本到该目录 ——
     # 假设 output_file 原来是 "AB_trajectory_with_distance.txt"
     new_txt_path = os.path.join(out_dir, output_file)
-    write_AB_trajectory(new_txt_path, times, A_pos, B_pos, intercept_idx=idx_hit)
-
+    # 写入文件，并打印拦截信息
+    write_AB_trajectory(new_txt_path, t_sim, A_pos, B_pos_sim, intercept_idx=idx_hit)
     # —— 保存两张图 ——
     fig1.savefig(os.path.join(out_dir, 'fig1_3D_trajectory.png'))
 
