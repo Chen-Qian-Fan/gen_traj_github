@@ -5,11 +5,13 @@ from datetime import datetime
 import sys
 
 def main():
-    # 1) 生成唯一的输出文件夹
+    # 1) 先调用 apn_pre_calc 做预计算（该脚本直接读写 config，不需要 --out_dir）
+    print("Running pre-calculation: apn_pre_calc.py")
+    subprocess.run([sys.executable, "apn_pre_calc.py"], check=True)
+    # 2) 生成唯一的输出文件夹
     out_dir = f"Combined_{datetime.now():%m%d%H%M}"
     os.makedirs(out_dir, exist_ok=True)
-
-    # 2) 要调用的脚本列表
+    # 3) 要调用的脚本列表
     scripts = [
         "APN_V2.py",
         "AMMO_trajectory.py"

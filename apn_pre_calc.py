@@ -42,7 +42,7 @@ def main():
     B_vel, _     = compute_kinematics(B_pos, times)
 
     # 4. 先用 apn_guidance 计算拦截时刻（暂用阈值 10）
-    _, _, _, idx_hit = apn_guidance(
+    _, _, _, B_pos_sim, idx_hit = apn_guidance(
         times, B_pos, B_vel,
         A0_pre, vA0_pre,
         N=N_pre,
