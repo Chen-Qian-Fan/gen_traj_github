@@ -83,13 +83,13 @@ def plot_3d(out_df, traj, t_start, t_end, out_dir):
     fig = plt.figure(figsize=(10, 8))
     ax = fig.add_subplot(111, projection='3d')
     ax.plot(E_air_f, N_air_f, U_air_f, 'k-', label='Aircraft')
-
+    decoy_cnt = 1
     for decoy_id, group in df_f.groupby('decoy_id'):
-        ax.plot(group['East'], group['North'], group['Up'], '-', label=f'Decoy {decoy_id}')
+        ax.plot(group['East'], group['North'], group['Up'], '-', label=f'Decoy {decoy_cnt}')
+        decoy_cnt+=1
         # 标注发射点（如果在窗口内）
         pt = group.iloc[0]
-        ax.scatter(pt['East'], pt['North'], pt['Up'], s=60, marker='o',
-                   label=f'Launch {decoy_id}')
+        ax.scatter(pt['East'], pt['North'], pt['Up'], s=60, marker='o')
 
     ax.set_xlabel('East (m)')
     ax.set_ylabel('North (m)')

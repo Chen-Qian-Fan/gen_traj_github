@@ -108,12 +108,12 @@ def main():
     # 4. 输出 TXT 文件
     out_df = pd.DataFrame(records, columns=['decoy_id', 'Time', 'East', 'North', 'Up'])
     txt_path = os.path.join(out_dir, 'decoy_trajectories.txt')
-    out_df.to_csv(txt_path, index=False, float_format='%.3f')
+    out_df.to_csv(txt_path, index=False, float_format='%.3f', sep=' ')
     print(f"已写入 {txt_path}")
 
     # 定义你要显示的时间窗口：
-    t_start = 4
-    t_end = 8
+    t_start = 12
+    t_end = 16
 
     plot_3d(out_df, traj, t_start, t_end, out_dir)
 
