@@ -9,15 +9,14 @@ apn_pre_calc.py
   3. 将 vA0, N, thresh=5, launch_time, 新 A0 写入 apn_sim 参数组并持久化
 """
 
-import json
+import json, argparse
 import numpy as np
 import os
 import sys
 
 from APN_V2 import read_full_trajectory, compute_kinematics, apn_guidance
 
-def main():
-    cfg_file = "apn_config.json"
+def main(cfg_file, traj_override):
     if not os.path.exists(cfg_file):
         raise FileNotFoundError(f"配置文件 {cfg_file} 不存在")
 
@@ -34,7 +33,9 @@ def main():
     vA0_pre     = np.array(pre["vA0"], dtype=float)
     N_pre       = float(pre["N"])
     threshold = float(pre["thresh"])
-    input_file  = pre.get("input_file", "aircraft_full_trajectory.txt")
+    # 如果用户在命令行给了 --traj，就用它；否则退回到 JSON 里的 input_file 字段
+    input_file = traj_override or pre.get("input_file", "aircraft_full_trajectory.txt")
+
     original_launch = float(pre.get("launch_time", 0.0))
 
     # 3. 读取目标轨迹 & 计算速度
@@ -89,4 +90,18 @@ def main():
     print(f"已写回 `apn_sim` 参数组到 {cfg_file}")
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(
+        description="APN 预计算：根据 apn_pre 配置算出 new_launch 并更新 apn_sim"
+    )
+    parser.add_argument(
+        '--config', '-c',
+        required=True,
+        help="path to your apn_config.json"
+    )
+    parser.add_argument(
+        '--traj', '-t',
+        default=None,
+        help="(optional) override trajectory file, e.g. aircraft_full_trajectory.txt"
+    )
+    args = parser.parse_args()
+    main(args.config, args.traj)

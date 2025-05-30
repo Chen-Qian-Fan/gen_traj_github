@@ -102,4 +102,4 @@ def plot_3d(out_df, traj, t_start, t_end, out_dir):
     filename = f'trajectory_3d_{t_start:.1f}_{t_end:.1f}.png'
     save_path = os.path.join(out_dir, filename)
     plt.savefig(save_path, dpi=300)
-    plt.show()
+    #plt.show()

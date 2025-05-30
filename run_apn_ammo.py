@@ -1,36 +1,39 @@
-#!/usr/bin/env python3
-import subprocess
-import os
+# run_apn_ammo.py
+import argparse, subprocess, os, sys, json
 from datetime import datetime
-import sys
-import json
 
-CONFIG_FILE = "apn_config.json"
-def load_config(filename):
-    with open(filename, 'r', encoding='utf-8') as f:
-        return json.load(f)
-def main():
-    #path_to_param = sys.argv[1]
-    # 1) 先调用 apn_pre_calc 做预计算（该脚本直接读写 config，不需要 --out_dir）
-    print("Running pre-calculation: apn_pre_calc.py")
-    subprocess.run([sys.executable, "apn_pre_calc.py"], check=True)
-    # 2) 生成唯一的输出文件夹
-    cfg = load_config(CONFIG_FILE)
+traj_dict = {
+    1: "my_traj_dict/1.txt",
+    2: "my_traj_dict/2.txt"
+}
+def main(config_path):
+    # 先 run pre
+    #subprocess.run([sys.executable, "apn_pre_calc.py"], check=True)
+
+    # 2) 读 config，生成输出目录
+    cfg = json.load(open(config_path, 'r', encoding='utf-8'))
     out_dir = cfg.get("output_dir") or f"Combined_{datetime.now():%m%d%H%M}"
-    os.makedirs(out_dir, exist_ok=True)
-    # 3) 要调用的脚本列表
-    scripts = [
-        "APN_V2.py",
-        "AMMO_trajectory.py"
-    ]
+    path_id = cfg.get("traj_id")
+    traj_path = traj_dict[path_id]
 
-    # 3) 依次运行并将输出写入同一目录
-    for script in scripts:
-        cmd = [sys.executable, script, "--out_dir", out_dir]
-        print(f"Running: {' '.join(cmd)}")
+    os.makedirs(out_dir, exist_ok=True)
+
+    # 3) 依次调用两个脚本
+    #    APN_V2 不需要 traj，AMMO_trajectory.py 需要
+    calls = [
+        ( "apn_pre_calc.py",     ["--config", config_path, "--traj", traj_path] ),
+        ( "APN_V2.py",           ["--config", config_path, "--traj", traj_path, "--out_dir", out_dir] ),
+        ( "AMMO_trajectory.py",  ["--config", config_path, "--traj", traj_path, "--out_dir", out_dir] ),
+    ]
+    for script, args in calls:
+        cmd = [sys.executable, script] + args
+        print("Running:", " ".join(cmd))
         subprocess.run(cmd, check=True)
 
-    print(f"所有脚本执行完成，输出已保存到: {out_dir}")
+    print("Done. outputs in", out_dir)
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('config', help="path to apn_config.json")
+    args = parser.parse_args()
+    main(args.config)

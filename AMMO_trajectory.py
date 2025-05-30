@@ -46,24 +46,20 @@ def load_aircraft_trajectory(filename):
     df = pd.read_csv(filename, delim_whitespace=True)
     return df
 
-def main():
-    # —— 1. 创建输出目录，并拷贝输入文件 ——
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--out_dir', required=True,
-                        help="输出目录，与 APN_V2 保持一致")
-    args = parser.parse_args()
-
-    out_dir = args.out_dir
+def main(config_file, traj_file, out_dir):
+    # 1) 准备输出目录 & 备份输入文件
     os.makedirs(out_dir, exist_ok=True)
+    shutil.copy(traj_file,   os.path.join(out_dir, os.path.basename(traj_file)))
+    shutil.copy(config_file, os.path.join(out_dir, os.path.basename(config_file)))
 
-    shutil.copy('aircraft_full_trajectory.txt', out_dir)
-    shutil.copy('apn_config.json', out_dir)      # 复制 JSON 配置文件
-    traj = load_aircraft_trajectory('aircraft_full_trajectory.txt')
+    # 2) 读取飞机全轨迹
+    traj = pd.read_csv(traj_file, delim_whitespace=True)
+
     t_air = traj['Time'].values
     E_air, N_air, U_air = traj['East'].values, traj['North'].values, traj['Up'].values
     VE, VN, VU = traj['VE'].values, traj['VN'].values, traj['VU'].values
 
-    launch_params = load_launch_params_json('apn_config.json')  # 只读取 "launch_params" 部分
+    launch_params = load_launch_params_json(config_file)  # 只读取 "launch_params" 部分
 
     records = []
     for idx, (t_launch, dir_body, v_eject) in enumerate(launch_params, start=1):
@@ -118,8 +114,22 @@ def main():
     t_start = 28
     t_end = 35
 
-    #plot_3d(out_df, traj, t_start, t_end, out_dir)
+    plot_3d(out_df, traj, t_start, t_end, out_dir)
+
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(description="Simulate AMMO (decoy) trajectories")
+    parser.add_argument('--config',   required=True,
+                        help="path to apn_config.json")
+    parser.add_argument('--traj',     required=True,
+                        help="path to aircraft_full_trajectory.txt")
+    parser.add_argument('--out_dir',  required=True,
+                        help="output directory (same as APN_V2)")
+    args = parser.parse_args()
+
+    main(
+        config_file=args.config,
+        traj_file=args.traj,
+        out_dir=args.out_dir,
+    )

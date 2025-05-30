@@ -145,9 +145,21 @@ def write_AB_trajectory(file_path, times, A_pos, B_pos, intercept_idx=None):
 
 if __name__ == "__main__":
     # 0) 读取配置
-    config_file = "apn_config.json"
-    with open(config_file, "r") as f:
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--config',   required=True, help="path to apn_config.json")
+    parser.add_argument('--traj',     required=True,
+                        help="path to aircraft_full_trajectory.txt")
+    parser.add_argument('--out_dir',  required=True, help="output directory")
+    args = parser.parse_args()
+
+    # 把 config 路径传给 load
+    with open(args.config, 'r', encoding='utf-8') as f:
         all_cfg = json.load(f)
+    config_file = args.config
+    # 确保输出目录可用
+    os.makedirs(args.out_dir, exist_ok=True)
+
     cfg = all_cfg["apn_sim"]
     A0     = np.array(cfg["A0"])      # 导弹初始位置
     vA0    = np.array(cfg["vA0"])     # 导弹初始速度
@@ -156,12 +168,8 @@ if __name__ == "__main__":
     launch_time = float(cfg["launch_time"])
 
     # 配置
-    input_file   = "aircraft_full_trajectory.txt"
+    input_file   = args.traj
     output_file  = "AB_trajectory_with_distance.txt"
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--out_dir', required=True,
-                        help="输出目录，脚本不会再自己创建带时间戳的目录")
-    args = parser.parse_args()
 
     out_dir = args.out_dir
     os.makedirs(out_dir, exist_ok=True)
@@ -211,13 +219,6 @@ if __name__ == "__main__":
     plt.legend()
     plt.grid(True)
 
-    #plt.show()
-    # 2. 创建目录
-    os.makedirs(out_dir, exist_ok=True)
-    shutil.copy(input_file, os.path.join(out_dir, os.path.basename(input_file)))
-    # 复制配置文件
-    shutil.copy(config_file,
-                os.path.join(out_dir, os.path.basename(config_file)))
     # —— 重新写入 AB 文本到该目录 ——
     # 假设 output_file 原来是 "AB_trajectory_with_distance.txt"
     new_txt_path = os.path.join(out_dir, output_file)
