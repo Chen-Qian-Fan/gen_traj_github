@@ -2,9 +2,12 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
-
+from foil_load import load_launch_params_json, load_aircraft_trajectory, body_to_enu
 from init_foil_attitudes import generate_foil_initial_conditions
 from foil_dynamics import integrate_rk4, m, g, S
+import argparse
+import os
+import shutil
 
 
 def simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
@@ -118,15 +121,17 @@ def simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
         plt.tight_layout()
         plt.show()
 
-        # 3) 3D scatter every 0.1 s in ENU
+        # 3) 3D scatter every 0.5 s in ENU
         # convert coords to ENU
         coords_enu = coords[..., [0, 2, 1]] * np.array([1, -1, 1])
-        frame_times = np.arange(0, T_total + dt, 0.5)
+        frame_times = np.arange(t_launch, t_launch + T_total + dt/2, 0.5)
         # axis limits
         mn = coords_enu.min((0, 1));
         mx = coords_enu.max((0, 1))
         for t_abs in frame_times:
             idx = int(round((t_abs - t_launch) / dt))
+            if idx < 0 or idx >= nt:
+                continue
             fig = plt.figure(figsize=(6, 6));
             ax = fig.add_subplot(111, projection='3d')
             ax.set_xlim(mn[0], mx[0]);
@@ -139,7 +144,7 @@ def simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
             elapsed = t_abs - t_launch
             inj_pt = np.array(init_pos_enu) + np.array(base_vel_enu) * elapsed
             ax.scatter(inj_pt[0], inj_pt[1], inj_pt[2], c='r', marker='^', s=100)
-            ax.set_xlabel('E');
+            ax.set_xlabel('E')
             ax.set_ylabel('N');
             ax.set_zlabel('U')
             ax.set_title(f'Time {t_abs:.1f}s');
@@ -150,12 +155,58 @@ def simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
 
 
 if __name__ == "__main__":
-    # Example usage
-    t_launch     = 0.0
-    init_pos_enu = [0.0, 0.0, 1000.0]
-    base_vel_enu = [0.0, 100.0, 0.0]
-    inj_dir_enu  = [0.0, 1.0, 0.0]
-    simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
-                     n=5, T_total=3.0, dt=0.01,
-                     output_file="simulation_output.txt",
-                     plot=True)
+    # Parse arguments
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--out_dir', default='.',
+                        help="输出目录，与 APN_V2 保持一致 (default: current directory)")
+    args = parser.parse_args()
+    out_dir = args.out_dir
+    if not os.path.exists(out_dir):
+        os.makedirs(out_dir)
+    output_file = os.path.join(out_dir, "foil_simulation_output.txt")
+
+    shutil.copy('aircraft_full_trajectory.txt', out_dir)
+    shutil.copy('apn_config.json', out_dir)      # 复制 JSON 配置文件
+    traj = load_aircraft_trajectory('aircraft_full_trajectory.txt')
+    t_air = traj['Time'].values
+    E_air, N_air, U_air = traj['East'].values, traj['North'].values, traj['Up'].values
+    VE, VN, VU = traj['VE'].values, traj['VN'].values, traj['VU'].values
+
+    foil_params = load_launch_params_json('apn_config.json')  # 只读取 "launch_params" 部分
+
+    for idx, (t_launch, dir_body, n_eject) in enumerate(foil_params, start=1):
+        # 1. 获取飞机状态
+        r0 = np.array([
+            np.interp(t_launch, t_air, E_air),
+            np.interp(t_launch, t_air, N_air),
+            np.interp(t_launch, t_air, U_air),
+        ])
+        v_air = np.array([
+            np.interp(t_launch, t_air, VE),
+            np.interp(t_launch, t_air, VN),
+            np.interp(t_launch, t_air, VU),
+        ])
+        # 2. 从机体系到 ENU 系的方向变换
+        # 2.1 取出 Roll, Pitch, Heading（rad）
+        idx = (np.abs(traj['Time'] - t_launch)).argmin()
+        row = traj.iloc[idx]
+        roll = (row['Roll'])
+        pitch = (row['Pitch'])
+        yaw = (row['Heading'])
+        # 插入：打印当前 roll（单位：弧度）
+        print(f"Decoy {idx} @ t={t_launch:.2f}s  roll = {roll:.2f}rad")
+        # 2.2 构造机体系下的相对初速度向量 v_body
+        #    dir_body 已经是机体坐标系下的单位方向 [H, R, U]
+        v_body = 1 * np.asarray(dir_body)
+        # 2.3 通过 body_to_enu 函数把相对速度转换到 ENU
+        #    函数内部会自动做 deg→rad 并构造旋转矩阵
+        v_rel_enu = body_to_enu(v_body, roll, pitch, yaw, degrees=False)
+
+        init_pos_enu = r0
+        base_vel_enu = v_air
+        inj_dir_enu  = v_rel_enu
+        simu_cnt = int(n_eject)
+        simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
+                         n=simu_cnt, T_total=3.0, dt=0.01,
+                         output_file=output_file,
+                         plot=False)

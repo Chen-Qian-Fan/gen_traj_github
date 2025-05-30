@@ -23,17 +23,73 @@ def load_launch_params_json(filename):
     返回列表 [(t_launch, dir_body: np.array, v_eject), …]
     """
     cfg = load_config(filename)
-    raw = cfg['launch_params']
+    raw = cfg['foil_params']
     params = []
     for entry in raw:
         if len(entry) != 5:
             raise ValueError(f"每条记录必须有 5 个数字，收到 {len(entry)} 个")
-        t_launch, h, r, u, v_eject = entry
+        t_launch, h, r, u, n_eject = entry
         dir_body = np.array([h, r, u], dtype=float)
-        params.append((float(t_launch), dir_body, float(v_eject)))
+        params.append((float(t_launch), dir_body, float(n_eject)))
     return params
 
 def load_aircraft_trajectory(filename):
     """读取飞机轨迹文件，返回 pandas.DataFrame 包含 Time, East, North, Up, VE, VN, VU."""
     df = pd.read_csv(filename, delim_whitespace=True)
     return df
+
+def body_to_enu(v_body, roll, pitch, yaw, degrees=True):
+    """
+    Transform velocity vector from body frame to ENU frame.
+
+    Parameters
+    ----------
+    v_body : array-like of float
+        Velocity vector [vx, vy, vz] in body frame:
+        vx: rightward (x)
+        vy: forward (y)
+        vz: upward (z)
+    roll : float
+        Roll angle φ (right wing down positive)
+    pitch : float
+        Pitch angle θ (nose up positive)
+    yaw : float
+        Yaw angle ψ (clockwise from North)
+    degrees : bool, optional
+        If True, input angles are in degrees. Otherwise in radians.
+
+    Returns
+    -------
+    v_enu : ndarray of float
+        Velocity vector [vE, vN, vU] in ENU frame:
+        vE: eastward, vN: northward, vU: upward
+    """
+    if degrees:
+        phi = np.deg2rad(roll)
+        theta = np.deg2rad(pitch)
+        psi = np.deg2rad(yaw)
+    else:
+        phi, theta, psi = roll, pitch, yaw
+
+    c_phi = np.cos(phi);
+    s_phi = np.sin(phi)
+    c_theta = np.cos(theta);
+    s_theta = np.sin(theta)
+    c_psi = np.cos(psi);
+    s_psi = np.sin(psi)
+
+    # Composite rotation matrix from body to ENU
+    M = np.array([
+        [c_phi * c_psi - s_phi * s_theta * s_psi,
+         c_phi * s_psi + s_phi * s_theta * c_psi,
+         s_phi * c_theta],
+        [-c_theta * s_psi,
+         c_theta * c_psi,
+         -s_theta],
+        [-s_phi * c_psi - c_phi * s_theta * s_psi,
+         -s_phi * s_psi + c_phi * s_theta * c_psi,
+         c_phi * c_theta]
+    ])
+
+    return M.dot(np.asarray(v_body))
+
