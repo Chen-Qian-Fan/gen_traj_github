@@ -211,7 +211,7 @@ if __name__ == "__main__":
     plt.legend()
     plt.grid(True)
 
-    plt.show()
+    #plt.show()
     # 2. 创建目录
     os.makedirs(out_dir, exist_ok=True)
     shutil.copy(input_file, os.path.join(out_dir, os.path.basename(input_file)))

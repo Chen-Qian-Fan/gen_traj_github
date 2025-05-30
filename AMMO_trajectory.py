@@ -118,7 +118,7 @@ def main():
     t_start = 28
     t_end = 35
 
-    plot_3d(out_df, traj, t_start, t_end, out_dir)
+    #plot_3d(out_df, traj, t_start, t_end, out_dir)
 
 
 if __name__ == '__main__':

@@ -11,9 +11,9 @@ import shutil
 
 
 def simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
-                     n=10, T_total=3.0, dt=0.01,
+                     n=10, T_total=3.0, dt=0.01, start_id: int = 0,
                      output_file="simulation_output.txt",
-                     plot=False):
+                     plot=False) -> int:
     """
     Simulate release of foils at t_launch from init_pos_enu position in ENU coordinates.
     Outputs a txt file with space-delimited columns:
@@ -40,9 +40,10 @@ def simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
     coords = np.zeros((n, nt, 3))  # 每个箔片的 [x, y, z]
     vels   = np.zeros((n, nt, 3))   # 每个箔片的 [Vx, Vy, Vz]
 
-    # Open output file
-    with open(output_file, 'w') as f:
-        f.write("# foil_id time E N U theta_s psi_s\n")
+    mode = 'w' if start_id == 0 else 'a'
+    with open(output_file, mode) as f:
+        if start_id == 0:
+            f.write("# foil_id time E N U theta_s psi_s\n")
         for i in range(n):
             V_inj      = V_inj_arr[i]
             theta_s0   = theta_s0_arr[i]
@@ -88,7 +89,8 @@ def simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
                 U = up
                 theta_s = sol[3, idx]
                 psi_s   = sol[4, idx]
-                f.write(f"{i} {time_abs:.6f} {E:.6f} {N:.6f} {U:.6f} {theta_s:.6f} {psi_s:.6f}\n")
+                foil_id = start_id + i
+                f.write(f"{foil_id} {time_abs:.6f} {E:.6f} {N:.6f} {U:.6f} {theta_s:.6f} {psi_s:.6f}\n")
     if plot:
         # ----------------------------
         # 可视化：位置
@@ -151,7 +153,7 @@ def simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
             plt.tight_layout();
             plt.show()
 
-    return output_file, t_vec  # return file path and time vector
+    return start_id + n
 
 
 if __name__ == "__main__":
@@ -206,7 +208,7 @@ if __name__ == "__main__":
         base_vel_enu = v_air
         inj_dir_enu  = v_rel_enu
         simu_cnt = int(n_eject)
-        simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
+        next_id = simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
                          n=simu_cnt, T_total=3.0, dt=0.01,
                          output_file=output_file,
-                         plot=False)
+                         plot=0)
