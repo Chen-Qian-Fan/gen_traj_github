@@ -11,7 +11,7 @@ from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
 # ----------------------------
 # 可修改参数
 # ----------------------------
-n = 50                   # 箔片数量
+n = 10                   # 箔片数量
 T_total = 3.0           # 总仿真时长 [s]
 dt = 0.01               # 时间步长 [s]
 init_pos_enu = np.array([0.0, 0, 1000.0])    # 初始三维位置 [East, North, Up]
@@ -21,7 +21,7 @@ init_pos = init_pos_enu[[0,2,1]] * np.array([1, 1, -1])
 base_vel = np.array([0.0, 100.0, 0.0])   # 基流速度向量 [East, North, Up]
 
 # 喷射速度方向（单位向量），所有箔片一致
-inj_dir = np.array([1.0, 0.0, 0.0])     # [East, North, Up]
+inj_dir = np.array([0.0, 1.0, 0.0])     # [East, North, Up]
 
 table_idx = 0          # 气动力插值表索引
 
@@ -139,7 +139,7 @@ axs[0].set_title('Foil Positions vs. Time')
 axs[0].legend(loc='upper right')
 plt.tight_layout()
 plt.show()
-'''
+
 # ----------------------------
 # 可视化：速度
 # ----------------------------
@@ -155,7 +155,7 @@ axs[0].set_title('Foil Velocities vs. Time')
 axs[0].legend(loc='upper right')
 plt.tight_layout()
 plt.show()
-
+'''
 # ----------------------------
 # 可视化：Speed, θ_fp, ψ_fp
 # ----------------------------
