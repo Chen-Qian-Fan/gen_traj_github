@@ -4,7 +4,23 @@ from datetime import datetime
 
 traj_dict = {
     1: "my_traj_dict/1.txt",
-    2: "my_traj_dict/2.txt"
+    2: "my_traj_dict/2.txt",
+    3: "my_traj_dict/3.txt",
+    4: "my_traj_dict/4.txt",
+    5: "my_traj_dict/5.txt",
+    6: "my_traj_dict/6.txt",
+    7: "my_traj_dict/7.txt",
+    8: "my_traj_dict/8.txt",
+    9: "my_traj_dict/9.txt",
+    10: "my_traj_dict/10.txt",
+    11: "my_traj_dict/11.txt",
+    12: "my_traj_dict/12.txt",
+    13: "my_traj_dict/13.txt",
+    14: "my_traj_dict/14.txt",
+    15: "my_traj_dict/15.txt",
+    16: "my_traj_dict/16.txt",
+    17: "my_traj_dict/17.txt",
+    18: "my_traj_dict/18.txt"
 }
 def main(config_path):
     # 先 run pre
