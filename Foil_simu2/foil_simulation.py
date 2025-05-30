@@ -9,7 +9,8 @@ from foil_dynamics import integrate_rk4, m, g, S
 
 def simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
                      n=10, T_total=3.0, dt=0.01,
-                     output_file="simulation_output.txt"):
+                     output_file="simulation_output.txt",
+                     plot=False):
     """
     Simulate release of foils at t_launch from init_pos_enu position in ENU coordinates.
     Outputs a txt file with space-delimited columns:
@@ -85,89 +86,76 @@ def simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
                 theta_s = sol[3, idx]
                 psi_s   = sol[4, idx]
                 f.write(f"{i} {time_abs:.6f} {E:.6f} {N:.6f} {U:.6f} {theta_s:.6f} {psi_s:.6f}\n")
+    if plot:
+        # ----------------------------
+        # 可视化：位置
+        # ----------------------------
+        fig, axs = plt.subplots(3, 1, sharex=True, figsize=(8, 6))
+        axes_labels = ['X (East)', 'Y (Up)', 'Z (South)']
+        for ax, dim in zip(axs, range(3)):
+            for i in range(n):
+                ax.plot(t_vec, coords[i, :, dim], label=f'Foil {i + 1}')
+            ax.set_ylabel(axes_labels[dim])
+            ax.grid(True)
+        axs[-1].set_xlabel('Time [s]')
+        axs[0].set_title('Foil Positions vs. Time')
+        axs[0].legend(loc='upper right')
+        plt.tight_layout()
+        plt.show()
+        # ----------------------------
+        # 可视化：速度
+        # ----------------------------
+        fig, axs = plt.subplots(3, 1, sharex=True, figsize=(8, 6))
+        vel_labels = ['Vx (East)', 'Vy (Up)', 'Vz (South)']
+        for ax, dim in zip(axs, range(3)):
+            for i in range(n):
+                ax.plot(t_vec, vels[i, :, dim], label=f'Foil {i + 1}')
+            ax.set_ylabel(vel_labels[dim])
+            ax.grid(True)
+        axs[-1].set_xlabel('Time [s]')
+        axs[0].set_title('Foil Velocities vs. Time')
+        axs[0].legend(loc='upper right')
+        plt.tight_layout()
+        plt.show()
 
-    # ----------------------------
-    # 可视化：位置
-    # ----------------------------
-    fig, axs = plt.subplots(3, 1, sharex=True, figsize=(8, 6))
-    axes_labels = ['X (East)', 'Y (Up)', 'Z (South)']
-    for ax, dim in zip(axs, range(3)):
-        for i in range(n):
-            ax.plot(t_vec, coords[i, :, dim], label=f'Foil {i + 1}')
-        ax.set_ylabel(axes_labels[dim])
-        ax.grid(True)
-    axs[-1].set_xlabel('Time [s]')
-    axs[0].set_title('Foil Positions vs. Time')
-    axs[0].legend(loc='upper right')
-    plt.tight_layout()
-    plt.show()
-    # ----------------------------
-    # 可视化：速度
-    # ----------------------------
-    fig, axs = plt.subplots(3, 1, sharex=True, figsize=(8, 6))
-    vel_labels = ['Vx (East)', 'Vy (Up)', 'Vz (South)']
-    for ax, dim in zip(axs, range(3)):
-        for i in range(n):
-            ax.plot(t_vec, vels[i, :, dim], label=f'Foil {i + 1}')
-        ax.set_ylabel(vel_labels[dim])
-        ax.grid(True)
-    axs[-1].set_xlabel('Time [s]')
-    axs[0].set_title('Foil Velocities vs. Time')
-    axs[0].legend(loc='upper right')
-    plt.tight_layout()
-    plt.show()
+        # 3) 3D scatter every 0.1 s in ENU
+        # convert coords to ENU
+        coords_enu = coords[..., [0, 2, 1]] * np.array([1, -1, 1])
+        frame_times = np.arange(0, T_total + dt, 0.5)
+        # axis limits
+        mn = coords_enu.min((0, 1));
+        mx = coords_enu.max((0, 1))
+        for t_abs in frame_times:
+            idx = int(round((t_abs - t_launch) / dt))
+            fig = plt.figure(figsize=(6, 6));
+            ax = fig.add_subplot(111, projection='3d')
+            ax.set_xlim(mn[0], mx[0]);
+            ax.set_ylim(mn[1], mx[1]);
+            ax.set_zlim(mn[2], mx[2])
+            for i in range(n):
+                E, N, U = coords_enu[i, idx]
+                ax.scatter(E, N, U, c='b', s=20)
+            # injection point
+            elapsed = t_abs - t_launch
+            inj_pt = np.array(init_pos_enu) + np.array(base_vel_enu) * elapsed
+            ax.scatter(inj_pt[0], inj_pt[1], inj_pt[2], c='r', marker='^', s=100)
+            ax.set_xlabel('E');
+            ax.set_ylabel('N');
+            ax.set_zlabel('U')
+            ax.set_title(f'Time {t_abs:.1f}s');
+            plt.tight_layout();
+            plt.show()
+
     return output_file, t_vec  # return file path and time vector
 
 
 if __name__ == "__main__":
-    # Example parameters
-    t_launch      = 0.0
-    init_pos_enu  = [0.0, 0.0, 1000.0]
-    base_vel_enu  = [0.0, 100.0, 0.0]
-    inj_dir_enu   = [0.0, 1.0, 0.0]
-
-    # Run simulation
-    output_file, t_vec = simulate_release(
-        t_launch, init_pos_enu, base_vel_enu, inj_dir_enu
-    )
-
-    # Load results
-    data = np.loadtxt(output_file, comments='#')
-    # Columns: id, time, E, N, U, theta_s, psi_s
-
-    # Prepare plotting every 0.1s
-    dt = t_vec[1] - t_vec[0]
-    T_total = t_vec[-1]
-    frame_times = np.arange(t_launch, t_launch + T_total + 1e-6, 0.1)
-    n = int(data[:,0].max()) + 1
-
-    # Determine axis limits
-    coords = data[:, 2:5].reshape(n, -1, 3)  # shape=(n, len(t_vec), 3)
-    min_vals = coords.min(axis=(0,1))
-    max_vals = coords.max(axis=(0,1))
-
-    for t_abs in frame_times:
-        idx = int(round((t_abs - t_launch) / dt))
-        fig = plt.figure(figsize=(6,6))
-        ax = fig.add_subplot(111, projection='3d')
-        ax.set_xlim(min_vals[0], max_vals[0])
-        ax.set_ylim(min_vals[1], max_vals[1])
-        ax.set_zlim(min_vals[2], max_vals[2])
-
-        # Plot foils
-        for foil_id in range(n):
-            pts = coords[foil_id, idx]
-            ax.scatter(pts[0], pts[1], pts[2], c='b', s=20)
-
-        # Plot injection point as triangle
-        elapsed = t_abs - t_launch
-        inj_pt = np.array(init_pos_enu) + np.array(base_vel_enu) * elapsed
-        ax.scatter(inj_pt[0], inj_pt[1], inj_pt[2],
-                   c='r', marker='^', s=100)
-
-        ax.set_xlabel('E (m)')
-        ax.set_ylabel('N (m)')
-        ax.set_zlabel('U (m)')
-        ax.set_title(f'Time = {t_abs:.1f} s')
-        plt.tight_layout()
-        plt.show()
+    # Example usage
+    t_launch     = 0.0
+    init_pos_enu = [0.0, 0.0, 1000.0]
+    base_vel_enu = [0.0, 100.0, 0.0]
+    inj_dir_enu  = [0.0, 1.0, 0.0]
+    simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
+                     n=5, T_total=3.0, dt=0.01,
+                     output_file="simulation_output.txt",
+                     plot=True)
