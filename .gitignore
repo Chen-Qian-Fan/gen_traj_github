@@ -16,7 +16,6 @@ Release
 *.idea
 *.zip
 *.pyc
-*.txt
 APN_20*
 *.csv
 *.png
