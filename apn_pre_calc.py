@@ -35,6 +35,7 @@ def main(cfg_file, traj_override):
     threshold = float(pre["thresh"])
     # 如果用户在命令行给了 --traj，就用它；否则退回到 JSON 里的 input_file 字段
     input_file = traj_override or pre.get("input_file", "aircraft_full_trajectory.txt")
+    duration = float(pre.get("sim_duration", 10))
 
     original_launch = float(pre.get("launch_time", 0.0))
 
@@ -75,6 +76,7 @@ def main(cfg_file, traj_override):
         "vA0":         vA0_pre.tolist(),
         "N":           N_pre,
         "thresh":      5.0,
+        "sim_duration": duration,
         "launch_time": new_launch,
         "input_file":  input_file
     }

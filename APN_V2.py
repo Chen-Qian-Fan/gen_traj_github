@@ -61,17 +61,21 @@ def compute_attitude(velocities):
     horizontal_speed = np.linalg.norm(velocities[:,:2], axis=1)
     pitches  = np.degrees(np.arctan2(velocities[:,2], horizontal_speed))
     return headings, pitches
+
 def apn_guidance(times, B_pos, B_vel, A0, vA0,
-                 N=3.0, intercept_threshold=10.0, launch_time=0.0):
+                 N=3.0, intercept_threshold=10.0, launch_time=0.0, duration=10):
     # 1. 找到发射时刻对应的索引
     start_idx = np.searchsorted(times, launch_time, side='left')
+    end_idx = np.searchsorted(times, launch_time+duration, side='left')
     if start_idx >= len(times):
         raise ValueError("launch_time 超出轨迹范围")
+    if end_idx > len(times):
+        end_idx = len(times)
 
     # 2. 截断 arrays，从发射时刻开始
-    t_sim   = times[start_idx:]
-    B_pos   = B_pos[start_idx:]
-    B_vel   = B_vel[start_idx:]
+    t_sim   = times[start_idx:end_idx]
+    B_pos   = B_pos[start_idx:end_idx]
+    B_vel   = B_vel[start_idx:end_idx]
 
     # 3. 为 A_pos/A_vel 分配和 B_pos 同样的形状
     A_pos = np.zeros_like(B_pos)  # 现在是 (K,3)
@@ -166,6 +170,8 @@ if __name__ == "__main__":
     N      = float(cfg["N"])          # 导航常数
     thresh = float(cfg["thresh"])     # 拦截阈值（m）
     launch_time = float(cfg["launch_time"])
+    #sim_duration = float(cfg.get("sim_duration", 10))
+    sim_duration = float(cfg["sim_duration"])
 
     # 配置
     input_file   = args.traj
@@ -187,7 +193,8 @@ if __name__ == "__main__":
         A0, vA0,
         N=N,
         intercept_threshold=thresh,
-        launch_time=launch_time
+        launch_time=launch_time,
+        duration=sim_duration
     )
     # 生成时间数组（截断到拦点）
     times = np.arange(A_pos.shape[0]) * dt
