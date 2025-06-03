@@ -175,6 +175,7 @@ if __name__ == "__main__":
     VE, VN, VU = traj['VE'].values, traj['VN'].values, traj['VU'].values
 
     foil_params = load_launch_params_json('apn_config.json')  # 只读取 "launch_params" 部分
+    next_id = 0
 
     for idx, (t_launch, dir_body, n_eject) in enumerate(foil_params, start=1):
         # 1. 获取飞机状态
@@ -209,6 +210,6 @@ if __name__ == "__main__":
         inj_dir_enu  = v_rel_enu
         simu_cnt = int(n_eject)
         next_id = simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
-                         n=simu_cnt, T_total=3.0, dt=0.01,
+                         n=simu_cnt, T_total=3.0, dt=0.01, start_id = next_id,
                          output_file=output_file,
                          plot=0)
