@@ -3,6 +3,7 @@ import argparse, subprocess, os, sys, json
 from datetime import datetime
 
 traj_dict = {
+    0: "my_traj_dict/0.txt",
     1: "my_traj_dict/1.txt",
     2: "my_traj_dict/2.txt",
     3: "my_traj_dict/3.txt",
