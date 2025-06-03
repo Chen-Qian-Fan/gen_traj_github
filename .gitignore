@@ -17,6 +17,6 @@ Release
 *.zip
 *.pyc
 APN_20*
+Combine*
 *.csv
 *.png
-*.json
