@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
 from foil_load import load_launch_params_json, load_aircraft_trajectory, body_to_enu
 from init_foil_attitudes import generate_foil_initial_conditions
-from foil_dynamics import integrate_rk4, m, g, S
+from foil_dynamics import integrate_euler, m, g, S
 import argparse
 import os
 import shutil
@@ -23,6 +23,8 @@ def simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
     init_pos = np.array(init_pos_enu)[[0,2,1]] * np.array([1, 1, -1])
     base_vel = base_vel_enu
     inj_dir  = inj_dir_enu
+    #base_vel = np.array(base_vel_enu)[[0,2,1]] * np.array([1, 1, -1])
+    #inj_dir  = np.array(inj_dir_enu)[[0,2,1]] * np.array([1, 1, -1])
     inj_dir  = inj_dir / np.linalg.norm(inj_dir)
 
     # Time vector (relative)
@@ -64,7 +66,7 @@ def simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
                                init_pos[0], init_pos[1], init_pos[2]])
 
             params = (m, g, S, 0, omega_th_s, omega_ps_s)
-            sol = integrate_rk4(state0, params, t_vec)  # shape=(8, len(t_vec))
+            sol = integrate_euler(state0, params, t_vec)  # shape=(8, len(t_vec))
 
             # 提取位置
             coords[i, :, 0] = sol[5, :]  # x (East)
@@ -151,7 +153,7 @@ def simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
             ax.set_zlabel('U')
             ax.set_title(f'Time {t_abs:.1f}s');
             plt.tight_layout();
-            plt.show()
+            #plt.show()
 
     return start_id + n
 
@@ -199,7 +201,7 @@ if __name__ == "__main__":
         # 插入：打印当前 roll（单位：弧度）
         print(f"Decoy {idx} @ t={t_launch:.2f}s  roll = {roll:.2f}rad")
         # 2.2 构造机体系下的相对初速度向量 v_body
-        #    dir_body 已经是机体坐标系下的单位方向 [H, R, U]
+        #    dir_body 已经是机体坐标系下的单位方向 [R, H, U]
         v_body = 1 * np.asarray(dir_body)
         # 2.3 通过 body_to_enu 函数把相对速度转换到 ENU
         #    函数内部会自动做 deg→rad 并构造旋转矩阵
@@ -212,4 +214,4 @@ if __name__ == "__main__":
         next_id = simulate_release(t_launch, init_pos_enu, base_vel_enu, inj_dir_enu,
                          n=simu_cnt, T_total=3.0, dt=0.01, start_id = next_id,
                          output_file=output_file,
-                         plot=0)
+                         plot=1)

@@ -185,8 +185,8 @@ def plot_multiple_times_NU(file_path, times_to_plot, eps=1e-3):
 
 if __name__ == "__main__":
     # ———————— 用户只需修改下面两行就能画不同时间点的三图 ————————
-    file_path = "Combined_06031457/foil_simulation_output.txt"  # 数据文件名
-    t0 = 29
+    file_path = "Combined_06040908/foil_simulation_output.txt"  # 数据文件名
+    t0 = 0
     times_to_plot = [t0 + 0.5, t0 + 1.0, t0 + 2.0]  # 要绘制的时刻（秒）
     # ——————————————————————————————————————————————————————————
 
