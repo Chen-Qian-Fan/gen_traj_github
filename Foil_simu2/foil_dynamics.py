@@ -5,7 +5,8 @@ from foil_aero_forces import compute_lift_drag
 # ------------------------------------------------------------
 # 物理常量
 # ------------------------------------------------------------
-m = 0.00065    # 箔片质量 [kg]
+#m = 0.00065    # 箔片质量 [kg]
+m = 0.0065    # 箔片质量 [kg]
 g = 9.81       # 重力加速度 [m/s²]
 S = 0.0005     # 箔片投影面积 [m²]
 
@@ -153,6 +154,9 @@ def integrate_euler(initial_state: np.ndarray,
     state = np.zeros((8, nt))
     # 1. 初始化第 0 列为给定初始状态
     state[:, 0] = np.where(np.isfinite(initial_state), initial_state, 1e-8)
+    pre_params = list(params)
+    pre_params[4] = 0
+    pre_params[5] = 0
 
     # 2. 逐步前推
     for k in range(nt - 1):
@@ -161,7 +165,10 @@ def integrate_euler(initial_state: np.ndarray,
         X_k = state[:, k].copy()
 
         # 2.1 计算 dX = f(X_k, t_k)
-        dX = derivatives(X_k, t_k, params)
+        if k < 8:
+            dX = derivatives(X_k, t_k, pre_params)
+        else:
+            dX = derivatives(X_k, t_k, params)
 
         # 2.2 用欧拉公式更新
         X_next = X_k + dX * dt
@@ -174,90 +181,3 @@ def integrate_euler(initial_state: np.ndarray,
         state[:, k + 1] = X_next
 
     return state
-
-if __name__ == "__main__":
-
-    # Example for one foil
-    cond = generate_foil_initial_conditions(count=1)
-    V0            = cond['V'][0]
-    theta_s0      = cond['theta_s0'][0]
-    psi_s0        = cond['psi_s0'][0]
-    omega_theta_s = cond['omega_theta_s'][0]
-    omega_psi_s   = cond['omega_psi_s'][0]
-    direction     = cond['direction']
-
-    # Compute initial flight-path angles
-    dx, dy, dz = direction
-    psi_fp0   = np.arctan2(dy, dx)                # heading: east=0, north=π/2
-    theta_fp0 = np.arctan2(dz, np.hypot(dx, dy))  # elevation
-
-    # Initial state: V, θ_fp, ψ_fp, θ_s, ψ_s, xg, yg, zg
-    initial_state = np.array([
-        V0,
-        theta_fp0,
-        psi_fp0,
-        theta_s0,
-        psi_s0,
-        0.0, 0.0, 0.0
-    ])
-
-    # Table index and params
-    table_idx = 0
-    params = (
-        m, g, S,
-        table_idx,
-        omega_theta_s,
-        omega_psi_s
-    )
-
-    # Time vector
-    t_vec = np.linspace(0.0, 0.5, 101)
-
-    # Integrate dynamics
-    res = integrate_rk4(initial_state, params, t_vec)
-    # Unpack trajectories
-    V_traj, theta_fp_traj, psi_fp_traj, \
-    theta_s_traj, psi_s_traj, \
-    xg_traj, yg_traj, zg_traj = res
-
-    # Compute angle of attack α over time
-    alpha_traj, _ = compute_alpha_gamma(
-        theta_fp_traj, psi_fp_traj,
-        theta_s_traj, psi_s_traj
-    )
-
-        # Plot α(t)
-    plt.figure()
-    plt.plot(t_vec, alpha_traj, label='α (angle of attack)')
-    plt.xlabel('Time [s]')
-    plt.ylabel('Angle of Attack α [rad]')
-    plt.title('Angle of Attack vs Time')
-    plt.grid(True)
-    plt.legend()
-
-    # Plot Position in XYZ coordinate system
-    plt.figure()
-    plt.plot(t_vec, xg_traj, label='X (East)')
-    plt.plot(t_vec, yg_traj, label='Y (Up)')
-    plt.plot(t_vec, zg_traj, label='Z (South)')
-    plt.xlabel('Time [s]')
-    plt.ylabel('Position [m]')
-    plt.title('Position in XYZ Coordinate System')
-    plt.legend()
-    plt.grid(True)
-
-    # Plot Velocity components in XYZ
-    vel_x = V_traj * np.cos(theta_fp_traj) * np.cos(psi_fp_traj)
-    vel_y = V_traj * np.sin(theta_fp_traj)
-    vel_z = -V_traj * np.cos(theta_fp_traj) * np.sin(psi_fp_traj)
-    plt.figure()
-    plt.plot(t_vec, vel_x, label='Vx (East)')
-    plt.plot(t_vec, vel_y, label='Vy (Up)')
-    plt.plot(t_vec, vel_z, label='Vz (South)')
-    plt.xlabel('Time [s]')
-    plt.ylabel('Velocity [m/s]')
-    plt.title('Velocity Components in XYZ')
-    plt.legend()
-    plt.grid(True)
-
-    plt.show()

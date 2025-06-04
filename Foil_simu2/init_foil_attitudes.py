@@ -50,7 +50,7 @@ def generate_foil_initial_conditions(direction=(0, 1, 0), count=10):
 
     # Generate random variables
     V = np.random.uniform(25, 35, size=count)
-    theta_s0 = np.random.normal(loc=0,
+    theta_s0 = np.random.normal(loc=np.pi/2,
                                 scale=np.pi / np.sqrt(300),
                                 size=count)
     psi_s0 = np.random.normal(loc=np.pi/2,
@@ -62,7 +62,6 @@ def generate_foil_initial_conditions(direction=(0, 1, 0), count=10):
     omega_psi_s = np.random.uniform(-16 * np.pi,
                                     16 * np.pi,
                                     size=count)
-
     return {
         'direction': direction,
         'V': V,
