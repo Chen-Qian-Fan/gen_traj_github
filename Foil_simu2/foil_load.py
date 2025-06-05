@@ -30,6 +30,9 @@ def load_launch_params_json(filename):
     """
     cfg = load_config(filename)
     raw = cfg['foil_params']
+    if not raw:
+        # 如果没有任何发射参数，直接返回空列表
+        return []
     params = []
 
     for entry in raw:

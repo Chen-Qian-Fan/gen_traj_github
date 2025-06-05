@@ -41,7 +41,7 @@ def main(config_path):
         ( "apn_pre_calc.py",     ["--config", config_path, "--traj", traj_path] ),
         ( "APN_V2.py",           ["--config", config_path, "--traj", traj_path, "--out_dir", out_dir] ),
         ( "AMMO_trajectory.py",  ["--config", config_path, "--traj", traj_path, "--out_dir", out_dir] ),
-        ( "Foil_simu2/AMMO_trajectory.py",  ["--config", config_path, "--traj", traj_path, "--out_dir", out_dir] ),
+        ( "Foil_simu2/foil_trajectory.py",  ["--config", config_path, "--traj", traj_path, "--out_dir", out_dir] ),
     ]
     for script, args in calls:
         cmd = [sys.executable, script] + args
