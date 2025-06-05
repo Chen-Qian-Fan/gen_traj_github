@@ -27,7 +27,8 @@ launch_set = {
 
 def addLaunchOffset(pre_set, offset):
     for i in range(len(pre_set)):
-        pre_set[i][0] += offset
+        pre_set[i][0] = pre_set[i][0] + offset
+    return pre_set
 
 
 def gen_path(set_name, flight_id, launch_dist, launch_offset, angle, dst_dir):
@@ -50,9 +51,9 @@ def gen_path(set_name, flight_id, launch_dist, launch_offset, angle, dst_dir):
 
     config["apn_pre"] = apn_pre
     config["apn_sim"] = {"thresh": 5}
-    launch_params = launch_set[set_name]
-    addLaunchOffset(launch_params, launch_offset)
-    config["launch_params"] = launch_params
+    launch_params = np.array(launch_set[set_name])
+    launch_params = addLaunchOffset(launch_params, launch_offset)
+    config["launch_params"] = launch_params.tolist()
 
     out_path = os.path.join(dst_dir, f"{out_dir}.json")
     with open(out_path, "w") as ofile:
