@@ -31,6 +31,16 @@ def addLaunchOffset(pre_set, offset):
     return pre_set
 
 
+def calc_pos_v(angle, center, dist, vmag):
+    sint = np.sin(np.deg2rad(angle))
+    cost = np.cos(np.deg2rad(angle))
+    height = dist * sint
+    d = dist * cost
+    pos = [center[0], center[1] - d, center[2] + height]
+    v = [0, vmag * sint, -vmag * cost]
+    return pos, v
+
+
 def gen_path(set_name, flight_id, launch_dist, launch_offset, angle, dst_dir):
     config = {}
     apn_pre = {}
@@ -42,8 +52,9 @@ def gen_path(set_name, flight_id, launch_dist, launch_offset, angle, dst_dir):
     out_dir = f"{set_name}_offset{launch_offset}_dist{start_dist}_{launch_dist}_flightid{flight_id}_angle{angle}"
     config["output_dir"] = os.path.join(dst_dir, out_dir)
     config["traj_id"] = flight_id
-    apn_pre["A0"] = [0, -start_dist, 1000.0]
-    apn_pre["vA0"] = [0, 600, 0]
+    pos, v = calc_pos_v(angle, (0, 0, 1000), start_dist, 600)
+    apn_pre["A0"] = pos
+    apn_pre["vA0"] = v
     apn_pre["N"] = 3
     apn_pre["thresh"] = launch_dist
     apn_pre["sim_duration"] = sim_duration
