@@ -62,7 +62,6 @@ def generate_foil_initial_conditions(direction=(0, 1, 0), count=10):
     omega_psi_s = np.random.uniform(-16 * np.pi,
                                     16 * np.pi,
                                     size=count)
-
     return {
         'direction': direction,
         'V': V,
