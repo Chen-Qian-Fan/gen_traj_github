@@ -1,0 +1,28 @@
+{
+  "dst_dir": "result/TST_data/head-on",
+  "common": {
+    "situation": "head-on",
+    "start_dist_offset": 300,
+    "sim_duration": 10,
+    "guidance": 3,
+    "velocity": 600
+  },
+  "flight_ids": [
+    1,
+    3,
+    7
+  ],
+  "launch_dist": [
+    8000
+  ],
+  "launch_offset": [
+    30
+  ],
+  "angles": [
+    0
+  ],
+  "set_names": [
+    "step0.5s_set4_modeL1R1",
+    "step1s_set2_modeL1R1"
+  ]
+}
