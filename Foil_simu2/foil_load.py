@@ -17,20 +17,37 @@ def load_config(filename):
     with open(filename, 'r', encoding='utf-8') as f:
         return json.load(f)
 
+import numpy as np
+
 def load_launch_params_json(filename):
     """
-    从 JSON 中读取发射参数，格式应为顶层 key "launch_params": [[t, H, R, U, v], …]
+    从 JSON 中读取发射参数，格式应为顶层 key "foil_params": [[t, H, R, U, v], …]
+    对于每条记录，将其展开成 30 条：
+      - dir_body 保持不变
+      - n_eject = floor(原始 n_eject / 30)，30 条都一样（转为 float）
+      - t_launch 从原始值开始，每条递增 0.01，共 30 条
     返回列表 [(t_launch, dir_body: np.array, v_eject), …]
     """
     cfg = load_config(filename)
     raw = cfg['foil_params']
     params = []
+
     for entry in raw:
         if len(entry) != 5:
             raise ValueError(f"每条记录必须有 5 个数字，收到 {len(entry)} 个")
-        t_launch, h, r, u, n_eject = entry
+        t_launch0, h, r, u, n_eject0 = entry
+
+        # 方向向量保持不变
         dir_body = np.array([h, r, u], dtype=float)
-        params.append((float(t_launch), dir_body, float(n_eject)))
+
+        # 计算新的 n_eject，向下取整后转为 float
+        new_n_eject = float(int(n_eject0) // 30)
+
+        # 将这一条展开成 30 条，t_launch 每次 +0.01
+        for i in range(30):
+            t_i = float(t_launch0) + i * 0.01
+            params.append((t_i, dir_body, new_n_eject))
+
     return params
 
 def load_aircraft_trajectory(filename):
