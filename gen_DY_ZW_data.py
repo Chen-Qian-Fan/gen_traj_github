@@ -37,7 +37,7 @@ def calc_pos_v(angle, center, dist, vmag):
     height = dist * sint
     d = dist * cost
     pos = [center[0], center[1] - d, center[2] + height]
-    v = [0, vmag * sint, -vmag * cost]
+    v = [0, vmag * cost, -vmag * sint]
     return pos, v
 
 
