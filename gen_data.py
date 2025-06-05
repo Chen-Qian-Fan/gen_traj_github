@@ -66,8 +66,11 @@ def gen_path(cfg, set_name, flight_id, launch_dist, launch_offset, angle, dst_di
     config["traj_id"] = flight_id
     if situation == "rear-end":
         pos, v = calc_pos_v_rear_end(angle, (0, 0, 1000), start_dist, velocity)
-    else:
+    elif situation == "head-on":
         pos, v = calc_pos_v_head_on(angle, (0, 0, 1000), start_dist, velocity)
+    else:
+        print(f"situation={situation} illegal")
+        exit(-1)
     apn_pre["A0"] = pos
     apn_pre["vA0"] = v
     apn_pre["N"] = cfg["common"]["guidance"]
