@@ -6,7 +6,7 @@ from foil_aero_forces import compute_lift_drag
 # 物理常量
 # ------------------------------------------------------------
 #m = 0.00065    # 箔片质量 [kg]
-m = 0.0065    # 箔片质量 [kg]
+m = 0.00065    # 箔片质量 [kg]
 g = 9.81       # 重力加速度 [m/s²]
 S = 0.0005     # 箔片投影面积 [m²]
 
@@ -152,6 +152,7 @@ def integrate_euler(initial_state: np.ndarray,
     """
     nt = len(t_vec)
     state = np.zeros((8, nt))
+    params = list(params)
     # 1. 初始化第 0 列为给定初始状态
     state[:, 0] = np.where(np.isfinite(initial_state), initial_state, 1e-8)
     pre_params = list(params)
@@ -163,7 +164,7 @@ def integrate_euler(initial_state: np.ndarray,
         t_k = t_vec[k]
         dt  = t_vec[k + 1] - t_k
         X_k = state[:, k].copy()
-
+        params[0] = params[0] - 0.0000015
         # 2.1 计算 dX = f(X_k, t_k)
         if k < 8:
             dX = derivatives(X_k, t_k, pre_params)

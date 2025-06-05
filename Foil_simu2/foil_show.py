@@ -79,6 +79,7 @@ def plot_multiple_times(file_path, times_to_plot, eps=1e-3):
         ax.set_ylabel("U (m)")
         ax.set_xlim(global_xlim)
         ax.set_ylim(global_ylim)
+        ax.set_aspect("equal")
         ax.grid(True)
 
     plt.tight_layout()
@@ -164,6 +165,7 @@ def plot_multiple_times_NU(file_path, times_to_plot, eps=1e-3):
         ax.set_ylabel("U (m)")
         ax.set_xlim(global_xlim)
         ax.set_ylim(global_ylim)
+        ax.set_aspect("equal")
         ax.grid(True)
 
     plt.tight_layout()
@@ -174,7 +176,7 @@ def plot_multiple_times_NU(file_path, times_to_plot, eps=1e-3):
 
 if __name__ == "__main__":
     # ———————— 用户只需修改下面两行就能画不同时间点的三图 ————————
-    file_path = "Combined_06041359/foil_simulation_output.txt"  # 数据文件名
+    file_path = "Combined_06041708/foil_simulation_output.txt"  # 数据文件名
     t0 = 29.0
     times_to_plot = [t0 + 0.8, t0 + 1.9, t0 + 3.0]  # 要绘制的时刻（秒）
     # ——————————————————————————————————————————————————————————
