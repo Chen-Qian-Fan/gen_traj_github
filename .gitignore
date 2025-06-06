@@ -18,5 +18,6 @@ Release
 *.pyc
 APN_20*
 Combine*
+my_result*
 *.csv
 *.png

@@ -1,70 +1,86 @@
-开发过程中可直接运行脚本：
+待运行脚本:
+run_apn_ammo.py+参数apn_config.json文件路径，程序会直接在指定输出路径下生成输出
 
-flight_simu_turn.py
-关联"simulate_trajectory.py"
-根据飞机控制策略(过载)生成目标飞机航迹，生成飞机姿态并保存到“aircraft_attitude_vectors”；再将飞机轨迹图画出来，将飞机的实时位置保存到“aircraft_position_trajectory”
+说明：
+程序的必备参数是apn_config.json，里面指定了目标文件夹的路径，拟采用的航迹编号等。
+用户不修改的参数组:"apn_sim", 这组参数改了也没用, 会被重写
+程序一共调用以下四个脚本，
+"apn_pre_calc.py"：调用#一阶航迹参数"apn_pre"；通过用户输入的拐弯弹幕距离生成一个新的投弹时间，并且更新所有的#二阶航迹参数
 
-APN_simu_by_pos.py: 
-关联"apn_guidance_core"
-读取"aircraft_position_trajectory.txt", 根据位置信息仿真导弹追踪过程并画图
+"APN_V2"：调用#二阶航迹参数"apn_sim"，通过初始弹的位置和飞机的位置，用APN导引法对飞机进行追踪。结束仿真时刻可以由两个参数决定：
+1. sim_duration，你想要在某个时间点结束仿真；
+2. thresh: 弹目距离到多少的时候结束仿真
 
+"AMMO_trajectory.py"：调用#点源干扰弹发射参数"launch_params"，在航迹的某个时刻朝某个方向投弹；
 
+"Foil_simu2/foil_trajectory.py"：调用#面源干扰弹发射参数"foil_params"，在航迹的某个时刻朝某个方向喷射面源干扰。
+
+json文件解释:
 {
-  "launch_params": {
-    "type": "array",
-    "description": "弹体释放参数列表，每条记录是一个长度为 5 的数组：\[t_launch, dir_body_H, dir_body_R, dir_body_U, v_eject\]",
-    "items": {
-      "type": "array",
-      "items": [
-        {
-          "name": "t_launch",
-          "type": "number",
-          "description": "弹体释放时刻，相对于仿真开始的时间（秒）"
-        },
-        {
-          "name": "dir_body_R",
-          "type": "number",
-          "description": "1=飞机右边，-1=飞机左边"
-        },
-        {
-          "name": "dir_body_H",
-          "type": "number",
-          "description": "1=飞机前方，-1=飞机后方"
-        },
-        {
-          "name": "dir_body_U",
-          "type": "number",
-          "description": "1=飞机上方，-1=飞机下方"
-        },
-        {
-          "name": "v_eject",
-          "type": "number",
-          "description": "弹体初速度大小（米/秒）"
-        }
-      ]
-    }
+  "output_dir": 		#"总航迹输出路径"
+  "traj_id": 			#航迹编号
+
+  "apn_pre": {		#一阶航迹参数：
+    "A0": [			#蛋的初始位置 ENU 或者理解为初始弹目距离
+      0.0,	
+      -12000.0, 
+      1000.0
+    ],
+    "vA0": [			#蛋的初始速度
+      0.0,	
+      600.0,
+      0.0
+    ],
+    "N": 3.0, 		#导引率
+    "thresh": 6000.0, 		#用户想要飞机拐弯的时候的弹目距离，注意：所有航迹飞机都会先直行30s
+    "thresh_2": 500		#用户想要飞机结束仿真的时候的弹幕距离
+    "sim_duration": 9000.0,	#用户想要航迹的最终结束仿真时间
+    "launch_time": 0.0
   },
 
-  "apn_sim": {
-    "type": "object",
-    "description": "APN 导引仿真参数",
-    "properties": {
-      "A0": {
-        "type": "array",
-        "description": "拦截器初始位置 ENU 坐标 \[East, North, Up\]（米）"
-      },
-      "vA0": {
-        "type": "array",
-        "description": "拦截器初始速度 ENU 坐标 \[VE, VN, VU\]（米/秒）"
-      },
-      "N": {
-        "type": "number",
-        "description": "导引律常数，无量纲，控制导引响应速度和灵敏度"
-      },
-      "thresh": {
-        "type": "number",
-        "description": "拦截阈值（米），当两弹距离小于此值时认为命中"
-      }
-    }
+  "apn_sim": {		#二阶航迹参数：用户不修改  属于中间参数组
+    "A0": [			#自动生成，根据一阶的需求生成的初始弹目距离
+      0.0,
+      -9002.999999999936,
+      1000.0
+    ],
+    "vA0": [			
+      0.0,
+      600.0,
+      0.0
+    ],
+    "N": 3.0,		#导引率，和一阶一致
+    "thresh": 5.0,		
+    "sim_duration": 9000.0,	
+    "launch_time": 9.989999999999998,	
+    "input_file": "my_traj_dict/1.txt"	
   }
+
+  "launch_params": [		#点源干扰弹发射参数，注意，飞机无论如何都会直行30秒，转弯或者抬头低头都是在30秒的时刻执行
+    [
+      29.0,			#第一枚弹的发射时间
+      1.0,			#第一枚弹的发射方向，R（机体右手方向）
+      0.0,			#发射方向，H，正前方
+      0.0,			#发射方向，U，正上方
+      40.0			#发射速度，单位m/s
+    ],
+    [			#第二枚弹的参数 
+      29.01,
+      -1.0,
+      0.0,
+      0.0,
+      40.0
+    ],			#可增加更多枚弹，所有蛋的发射时间不能有重复
+
+  "foil_params": [		#面源干扰弹发射参数
+    [
+      28.0,			#第一批弹的发射时间
+      0.0,			#第一批弹的投射方向，R（机体右手方向）
+      0.0,			#发射方向，H，正前方
+      1.0,			#发射方向，U，正上方
+      300			#第一批弹的投放个数，注意这个个数的弹辉被程序分成30等份均匀投射，所以个数理论上要大于30；
+    ],
+    [			#第二批弹的发射参数，可增加更多枚弹，理论上和第一组至少相差0.3秒
+    ]
+  ]
 }

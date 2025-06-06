@@ -36,7 +36,7 @@ def main(cfg_file, traj_override):
     threshold = float(pre["thresh"])
     # 如果用户在命令行给了 --traj，就用它；否则退回到 JSON 里的 input_file 字段
     input_file = traj_override or pre.get("input_file", "aircraft_full_trajectory.txt")
-    duration = float(pre.get("sim_duration", 90))
+    duration = float(pre.get("sim_duration", 9000))
 
     original_launch = float(pre.get("launch_time", 0.0))
 
@@ -54,6 +54,7 @@ def main(cfg_file, traj_override):
         N=N_pre,
         intercept_threshold=threshold,
         launch_time=original_launch,
+        duration=10000
     )
 
     if idx_hit is None:
@@ -74,13 +75,13 @@ def main(cfg_file, traj_override):
     B_vel_launch = B_vel[idx_launch]
     new_A0 = A0_pre + new_launch * B_vel_launch
 
-    thresh = cfg["apn_sim"]["thresh"]
+    thresh2 = cfg["apn_pre"]["thresh_2"]
     # 8. 更新 apn_sim 参数组
     cfg["apn_sim"] = {
         "A0": new_A0.tolist(),
         "vA0": vA0_pre.tolist(),
         "N": N_pre,
-        "thresh": thresh,
+        "thresh": thresh2,
         "sim_duration": duration,
         "launch_time": new_launch,
         "input_file": input_file,
