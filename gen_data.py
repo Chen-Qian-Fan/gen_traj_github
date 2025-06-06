@@ -75,11 +75,11 @@ def gen_path(cfg, set_name, flight_id, launch_dist, launch_offset, angle, dst_di
     apn_pre["vA0"] = v
     apn_pre["N"] = cfg["common"]["guidance"]
     apn_pre["thresh"] = launch_dist
+    apn_pre["thresh_2"] = 5
     apn_pre["sim_duration"] = cfg["common"]["sim_duration"]
     apn_pre["launch_time"] = 0
 
     config["apn_pre"] = apn_pre
-    config["apn_sim"] = {"thresh": 5}
     launch_params = np.array(launch_set[set_name])
     launch_params = addLaunchOffset(launch_params, launch_offset)
     config["launch_params"] = launch_params.tolist()
