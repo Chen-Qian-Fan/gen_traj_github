@@ -63,43 +63,86 @@ def simulate_one_decoy(t0, r0, v0):
     times = sol.t + t0
     positions = sol.y[:3].T
     return times, positions
-def plot_3d(out_df, traj, t_start, t_end, out_dir):
+# AMMO_core.py 中，修改后的 plot_3d
+def plot_3d(out_df, traj, out_dir, foil_params):
     """
-    三维绘图，只显示 [t_start, t_end] 时间段内的数据，并保存到指定目录。
-    - out_df: decoy DataFrame，含 ['decoy_id','Time','East','North','Up']
-    - traj: 原始飞机轨迹 DataFrame，含 ['Time','East','North','Up']
-    - out_dir: 输出目录路径字符串
+    - out_df: DataFrame，列 ['decoy_id','Time','East','North','Up']
+    - traj:   DataFrame，列 ['Time','East','North','Up']
+    - out_dir: 输出目录
+    - foil_params: [(t_launch, dir_body, n_eject), …]
     """
-    # 过滤飞机轨迹
-    mask_air = (traj['Time'] >= t_start) & (traj['Time'] <= t_end)
-    E_air_f = traj.loc[mask_air, 'East'].values
-    N_air_f = traj.loc[mask_air, 'North'].values
-    U_air_f = traj.loc[mask_air, 'Up'].values
 
-    # 过滤干扰弹轨迹
+    # 1) 从 out_df 里找每个 decoy 的首次出现时间（也就是各干扰弹的发射时间）
+    #    out_df.groupby('decoy_id')['Time'].min() 会返回一个 Series，
+    #    index 是 decoy_id，value 是该 decoy 最早的 Time。
+    decoy_starts = out_df.groupby('decoy_id')['Time'].min()
+    earliest_decoy = decoy_starts.min()
+    latest_decoy   = decoy_starts.max()
+
+    # 2) 从 foil_params 提取所有 t_launch
+    foil_times = [fp[0] for fp in foil_params]  # 例如 fp = (t_launch, dir_body, n_eject)
+    if foil_times:
+        earliest_foil = min(foil_times)
+        latest_foil   = max(foil_times)
+    else:
+        # 如果没有 foil_params，就让它们取一个不影响范围的默认值
+        earliest_foil = float('inf')
+        latest_foil   = float('-inf')
+
+    # 3) 计算最终的 t_start, t_end
+    #    要让 t_start 比最早发射（干扰弹或foil）提前 1 秒，
+    #    t_end 比最晚发射（干扰弹或foil）晚 3 秒
+    t_start = min(earliest_decoy, earliest_foil) - 1.0
+    t_end   = max(latest_decoy,   latest_foil)   + 2.0
+
+    # 4) 加一下保护：
+    t_start = max(t_start, 0.0)
+
+    # 接下来就像原来一样，用 t_start / t_end 先过滤 DataFrame，再画图
+    mask_air = (traj['Time'] >= t_start) & (traj['Time'] <= t_end)
+    E_air_f  = traj.loc[mask_air, 'East'].values
+    N_air_f  = traj.loc[mask_air, 'North'].values
+    U_air_f  = traj.loc[mask_air, 'Up'].values
+
     df_f = out_df[(out_df['Time'] >= t_start) & (out_df['Time'] <= t_end)]
 
-    # 开始绘图
     fig = plt.figure(figsize=(10, 8))
-    ax = fig.add_subplot(111, projection='3d')
+    ax  = fig.add_subplot(111, projection='3d')
+
+    # 5) 画飞机轨迹
     ax.plot(E_air_f, N_air_f, U_air_f, 'k-', label='Aircraft')
+
+    # 6) 画所有干扰弹
     decoy_cnt = 1
     for decoy_id, group in df_f.groupby('decoy_id'):
-        ax.plot(group['East'], group['North'], group['Up'], '-', label=f'Decoy {decoy_cnt}')
-        decoy_cnt+=1
-        # 标注发射点（如果在窗口内）
+        ax.plot(group['East'], group['North'], group['Up'], '-')
+        # 标注该干扰弹的发射点
         pt = group.iloc[0]
-        ax.scatter(pt['East'], pt['North'], pt['Up'], s=60, marker='o')
+        ax.scatter(pt['East'], pt['North'], pt['Up'], s=60, marker='o', color='red')
+        decoy_cnt += 1
 
+    # 7) 在飞机轨迹上对每个 foil 的 t_launch 加标记和文字
+    for (t_launch, dir_body, n_eject) in foil_params:
+        # 7.1 找 traj DataFrame 里最接近 t_launch 的行
+        idx_closest = (traj['Time'] - t_launch).abs().idxmin()
+        row_closest = traj.loc[idx_closest]
+        x0, y0, z0 = row_closest['East'], row_closest['North'], row_closest['Up']
+
+        # 7.2 如果该 t_launch 在 [t_start, t_end] 范围内，就画
+        if t_start <= t_launch <= t_end:
+            ax.scatter(x0, y0, z0, s=100, c='blue', marker='X')
+
+    # 8) 设置标签、图例、保存
     ax.set_xlabel('East (m)')
     ax.set_ylabel('North (m)')
     ax.set_zlabel('Up (m)')
-    ax.set_title(f'3D Trajectories [{t_start}s to {t_end}s]')
+    ax.set_title(f'3D Trajectories [{t_start:.1f}s to {t_end:.1f}s]')
+
     ax.legend(loc='best')
     plt.tight_layout()
 
-    # 保存到指定目录
-    filename = f'trajectory_3d_{t_start:.1f}_{t_end:.1f}.png'
-    save_path = os.path.join(out_dir, filename)
+    save_name = f'trajectory_3d_{t_start:.1f}_{t_end:.1f}.png'
+    save_path = os.path.join(out_dir, save_name)
     plt.savefig(save_path, dpi=300)
-    #plt.show()
+    plt.close()
+    print(f"3D 图已保存到: {save_path}")

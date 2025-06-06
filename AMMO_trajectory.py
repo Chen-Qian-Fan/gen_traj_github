@@ -40,6 +40,31 @@ def load_launch_params_json(filename):
         dir_body = np.array([h, r, u], dtype=float)
         params.append((float(t_launch), dir_body, float(v_eject)))
     return params
+def load_foil_params_json(filename):
+    """
+    从 JSON 中读取发射参数，格式应为顶层 key "foil_params": [[t, H, R, U, v], …]
+    对于每条记录，将其展开成 30 条：
+      - dir_body 保持不变
+      - n_eject = floor(原始 n_eject / 30)，30 条都一样（转为 float）
+      - t_launch 从原始值开始，每条递增 0.01，共 30 条
+    返回列表 [(t_launch, dir_body: np.array, v_eject), …]
+    """
+    cfg = load_config(filename)
+    raw = cfg['foil_params']
+    if not raw:
+        # 如果没有任何发射参数，直接返回空列表
+        return []
+    params = []
+
+    for entry in raw:
+        if len(entry) != 5:
+            raise ValueError(f"每条记录必须有 5 个数字，收到 {len(entry)} 个")
+        t_launch, h, r, u, n_eject = entry
+
+        dir_body = np.array([h, r, u], dtype=float)
+        params.append((float(t_launch), dir_body, float(n_eject)))
+
+    return params
 
 def load_aircraft_trajectory(filename):
     """读取飞机轨迹文件，返回 pandas.DataFrame 包含 Time, East, North, Up, VE, VN, VU."""
@@ -60,6 +85,7 @@ def main(config_file, traj_file, out_dir):
     VE, VN, VU = traj['VE'].values, traj['VN'].values, traj['VU'].values
 
     launch_params = load_launch_params_json(config_file)  # 只读取 "launch_params" 部分
+    foil_params = load_foil_params_json(config_file)  # 只读取 "foil_params" 部分
 
     records = []
     for idx, (t_launch, dir_body, v_eject) in enumerate(launch_params, start=1):
@@ -110,11 +136,7 @@ def main(config_file, traj_file, out_dir):
     out_df.to_csv(txt_path, index=False, float_format='%.3f', sep=' ')
     print(f"已写入 {txt_path}")
 
-    # 定义你要显示的时间窗口：
-    t_start = 28
-    t_end = 35
-
-    plot_3d(out_df, traj, t_start, t_end, out_dir)
+    plot_3d(out_df, traj, out_dir, foil_params)
 
 
 
