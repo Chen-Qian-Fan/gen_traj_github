@@ -96,8 +96,20 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
 
     df = pd.read_csv(ab_path, sep=r"\s+", engine="python")
-    launch_params = gen_launch_params(df, DY)
-    foil_params = gen_foil_params(df, MY)
+    # ---------- 有效性判断 ----------
+    launch_params, foil_params = [], []
+
+    # DY部分：start_dist != 0 才生成
+    if float(DY.get("start_dist", 0)) != 0:
+        launch_params = gen_launch_params(df, DY)
+    else:
+        print("[INFO] DY.start_dist = 0，跳过 launch_params 生成。")
+
+    # MY部分：start_dist != 0 才生成
+    if float(MY.get("start_dist", 0)) != 0:
+        foil_params = gen_foil_params(df, MY)
+    else:
+        print("[INFO] MY.start_dist = 0，跳过 foil_params 生成。")
 
     config_path = out_dir / "apn_config.json"
     config_path.write_text(json.dumps({
