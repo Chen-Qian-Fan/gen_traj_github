@@ -75,7 +75,7 @@ def main(config_file, traj_file, out_dir):
     # 1) 准备输出目录 & 备份输入文件
     os.makedirs(out_dir, exist_ok=True)
     shutil.copy(traj_file,   os.path.join(out_dir, "aircraft_full_trajectory.txt"))
-    shutil.copy(config_file, os.path.join(out_dir, os.path.basename(config_file)))
+    #shutil.copy(config_file, os.path.join(out_dir, os.path.basename(config_file)))
 
     # 2) 读取飞机全轨迹
     traj = pd.read_csv(traj_file, delim_whitespace=True)
