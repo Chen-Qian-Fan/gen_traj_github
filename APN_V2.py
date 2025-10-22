@@ -226,7 +226,7 @@ if __name__ == "__main__":
     fig1 = plt.figure()
     ax = fig1.add_subplot(111, projection="3d")
     ax.plot(A_pos[:, 0], A_pos[:, 1], A_pos[:, 2], label="Missile")
-    ax.plot(B_pos_sim[:, 0], B_pos_sim[:, 1], B_pos_sim[:, 2], label="Aircraft")
+    ax.plot(B_pos_sim[:, 0], B_pos_sim[:, 1], B_pos_sim[:, 2], label="Target")
     ax.scatter(
         A_pos[0, 0],
         A_pos[0, 1],
@@ -241,13 +241,15 @@ if __name__ == "__main__":
         B_pos_sim[0, 2],
         marker="^",
         color="blue",
-        label="Aircraft at Launch",
+        label="Target init position",
     )
     ax.set_xlabel("East (m)")
     ax.set_ylabel("North (m)")
     ax.set_zlabel("Up (m)")
     ax.legend()
-    ax.set_title("3D Trajectories of Missile and Aircraft")
+    #ax.set_title("3D Trajectories of Missile and Aircraft")
+    #ax.set_aspect("equal")
+    plt.show()
 
     # 3. 距离-时间曲线
     fig2 = plt.figure()

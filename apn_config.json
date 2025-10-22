@@ -1,6 +1,6 @@
 {
-  "output_dir": "my_result/foo0",
-  "traj_id": 3,
+  "output_dir": "my_result/foo1",
+  "traj_id": 2,
   "apn_pre": {
     "A0": [
       0.0,
@@ -14,15 +14,15 @@
     ],
     "N": 3.0,
     "thresh": 6000.0,
-    "thresh_2": 500,
+    "thresh_2": 5,
     "sim_duration": 9000.0,
     "launch_time": 0.0
   },
   "apn_sim": {
     "A0": [
       0.0,
-      -9002.999999999936,
-      1000.0
+      -5000,
+      5000.0
     ],
     "vA0": [
       0.0,
@@ -30,10 +30,10 @@
       0.0
     ],
     "N": 3.0,
-    "thresh": 500,
-    "sim_duration": 9000.0,
-    "launch_time": 9.989999999999998,
-    "input_file": "my_traj_dict/3.txt"
+    "thresh": 5,
+    "sim_duration": 90000.0,
+    "launch_time": 0,
+    "input_file": "my_traj_dict/2.txt"
   },
   "launch_params": [
     [
